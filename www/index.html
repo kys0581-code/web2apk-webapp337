@@ -1,0 +1,3109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>영식이네 알뜰 가계부</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 & ReactDOM 18 UMD -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone (브라우저/WebView 내 JSX 실행용) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* 스마트폰 WebView / 풀화면 최적화 기본 스타일 */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFF0F5;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    }
+    /* 숫자 입력창 화살표 제거 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+
+  <!-- Web2APK Studio 모바일 자동 보정 -->
+  <link rel="manifest" href="./manifest.json" />
+  <style id="web2apk-mobile-patch">
+    * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+    body { -webkit-user-select: none; user-select: none; overscroll-behavior-y: contain; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; }
+  </style>
+</head>
+<body class="bg-[#FFF0F5] text-neutral-900">
+  <!-- 앱 마운트 영역 (초기 로딩 스플래시 포함) -->
+  <div id="root">
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#FFF0F5;color:#171717;font-weight:800;gap:10px;">
+      <div style="font-size:20px;">영식이네 알뜰 가계부</div>
+      <div style="font-size:12px;color:#737373;font-weight:600;">잠시만 기다려 주세요...</div>
+    </div>
+  </div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // =========================================================================
+    // 1. 내장 SVG 아이콘 컴포넌트 (외부 아이콘 패키지 의존 없이 100% 동작)
+    // =========================================================================
+    const SvgIcon = ({ className = 'w-4 h-4', children }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        {children}
+      </svg>
+    );
+
+    const ChevronLeft = ({ className }) => (
+      <SvgIcon className={className}><path d="m15 18-6-6 6-6" /></SvgIcon>
+    );
+    const ChevronRight = ({ className }) => (
+      <SvgIcon className={className}><path d="m9 18 6-6-6-6" /></SvgIcon>
+    );
+    const Plus = ({ className }) => (
+      <SvgIcon className={className}><path d="M5 12h14" /><path d="M12 5v14" /></SvgIcon>
+    );
+    const Trash2 = ({ className }) => (
+      <SvgIcon className={className}><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></SvgIcon>
+    );
+    const Download = ({ className }) => (
+      <SvgIcon className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" x2="12" y1="15" y2="3" /></SvgIcon>
+    );
+    const Upload = ({ className }) => (
+      <SvgIcon className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></SvgIcon>
+    );
+    const RotateCcw = ({ className }) => (
+      <SvgIcon className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></SvgIcon>
+    );
+    const Utensils = ({ className }) => (
+      <SvgIcon className={className}><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" /></SvgIcon>
+    );
+    const Coffee = ({ className }) => (
+      <SvgIcon className={className}><path d="M10 2v2" /><path d="M14 2v2" /><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" /><path d="M6 2v2" /></SvgIcon>
+    );
+    const ShoppingCart = ({ className }) => (
+      <SvgIcon className={className}><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></SvgIcon>
+    );
+    const Car = ({ className }) => (
+      <SvgIcon className={className}><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></SvgIcon>
+    );
+    const Home = ({ className }) => (
+      <SvgIcon className={className}><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></SvgIcon>
+    );
+    const HeartPulse = ({ className }) => (
+      <SvgIcon className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" /><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></SvgIcon>
+    );
+    const Film = ({ className }) => (
+      <SvgIcon className={className}><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M7 3v18" /><path d="M3 7.5h4" /><path d="M3 12h18" /><path d="M3 16.5h4" /><path d="M17 3v18" /><path d="M17 7.5h4" /><path d="M17 16.5h4" /></SvgIcon>
+    );
+    const MoreHorizontal = ({ className }) => (
+      <SvgIcon className={className}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></SvgIcon>
+    );
+    const Briefcase = ({ className }) => (
+      <SvgIcon className={className}><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /><rect width="20" height="14" x="2" y="6" rx="2" /></SvgIcon>
+    );
+    const Coins = ({ className }) => (
+      <SvgIcon className={className}><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18" /><path d="M7 6h1v4" /><path d="m16.71 13.88.7.71-2.82 2.82" /></SvgIcon>
+    );
+    const Landmark = ({ className }) => (
+      <SvgIcon className={className}><line x1="3" x2="21" y1="22" y2="22" /><line x1="6" x2="6" y1="18" y2="11" /><line x1="10" x2="10" y1="18" y2="11" /><line x1="14" x2="14" y1="18" y2="11" /><line x1="18" x2="18" y1="18" y2="11" /><polygon points="12 2 20 7 4 7" /></SvgIcon>
+    );
+    const Search = ({ className }) => (
+      <SvgIcon className={className}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></SvgIcon>
+    );
+    const Check = ({ className }) => (
+      <SvgIcon className={className}><path d="M20 6 9 17l-5-5" /></SvgIcon>
+    );
+    const Edit3 = ({ className }) => (
+      <SvgIcon className={className}><path d="M12 20h9" /><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z" /></SvgIcon>
+    );
+    const CalendarIcon = ({ className }) => (
+      <SvgIcon className={className}><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></SvgIcon>
+    );
+    const PieChart = ({ className }) => (
+      <SvgIcon className={className}><path d="M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z" /><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /></SvgIcon>
+    );
+    const List = ({ className }) => (
+      <SvgIcon className={className}><path d="M3 12h.01" /><path d="M3 18h.01" /><path d="M3 6h.01" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M8 6h13" /></SvgIcon>
+    );
+    const PlusCircle = ({ className }) => (
+      <SvgIcon className={className}><circle cx="12" cy="12" r="10" /><path d="M8 12h8" /><path d="M12 8v8" /></SvgIcon>
+    );
+    const X = ({ className }) => (
+      <SvgIcon className={className}><path d="M18 6 6 18" /><path d="m6 6 12 12" /></SvgIcon>
+    );
+    const Settings = ({ className }) => (
+      <SvgIcon className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></SvgIcon>
+    );
+    const Lock = ({ className }) => (
+      <SvgIcon className={className}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></SvgIcon>
+    );
+    const Unlock = ({ className }) => (
+      <SvgIcon className={className}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 9.9-1" /></SvgIcon>
+    );
+    const Palette = ({ className }) => (
+      <SvgIcon className={className}><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></SvgIcon>
+    );
+    const Database = ({ className }) => (
+      <SvgIcon className={className}><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></SvgIcon>
+    );
+    const Tag = ({ className }) => (
+      <SvgIcon className={className}><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></SvgIcon>
+    );
+    const Gift = ({ className }) => (
+      <SvgIcon className={className}><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13" /><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" /></SvgIcon>
+    );
+    const BookOpen = ({ className }) => (
+      <SvgIcon className={className}><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></SvgIcon>
+    );
+    const Shirt = ({ className }) => (
+      <SvgIcon className={className}><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" /></SvgIcon>
+    );
+    const Smartphone = ({ className }) => (
+      <SvgIcon className={className}><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></SvgIcon>
+    );
+    const Zap = ({ className }) => (
+      <SvgIcon className={className}><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></SvgIcon>
+    );
+    const Plane = ({ className }) => (
+      <SvgIcon className={className}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></SvgIcon>
+    );
+    const DeleteIcon = ({ className }) => (
+      <SvgIcon className={className}><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" /><path d="m12 9 6 6" /><path d="m18 9-6 6" /></SvgIcon>
+    );
+    const Bell = ({ className }) => (
+      <SvgIcon className={className}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></SvgIcon>
+    );
+    const Sparkles = ({ className }) => (
+      <SvgIcon className={className}><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /><path d="M20 3v4" /><path d="M22 5h-4" /><path d="M4 17v2" /><path d="M5 18H3" /></SvgIcon>
+    );
+    const Clipboard = ({ className }) => (
+      <SvgIcon className={className}><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /></SvgIcon>
+    );
+    const MessageSquare = ({ className }) => (
+      <SvgIcon className={className}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></SvgIcon>
+    );
+    const Maximize2 = ({ className }) => (
+      <SvgIcon className={className}><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></SvgIcon>
+    );
+    const Minimize2 = ({ className }) => (
+      <SvgIcon className={className}><polyline points="4 14 10 14 10 20" /><polyline points="20 10 14 10 14 4" /><line x1="14" x2="21" y1="10" y2="3" /><line x1="3" x2="10" y1="21" y2="14" /></SvgIcon>
+    );
+
+    // =========================================================================
+    // 2. 상수 및 기본 데이터 정의
+    // =========================================================================
+    const ICON_MAP = {
+      utensils: Utensils,
+      coffee: Coffee,
+      cart: ShoppingCart,
+      car: Car,
+      home: Home,
+      health: HeartPulse,
+      film: Film,
+      more: MoreHorizontal,
+      briefcase: Briefcase,
+      coins: Coins,
+      landmark: Landmark,
+      gift: Gift,
+      book: BookOpen,
+      shirt: Shirt,
+      phone: Smartphone,
+      zap: Zap,
+      plane: Plane,
+    };
+
+    const ICON_OPTIONS = [
+      { key: 'utensils', label: '식사' },
+      { key: 'coffee', label: '카페' },
+      { key: 'cart', label: '쇼핑' },
+      { key: 'car', label: '교통' },
+      { key: 'home', label: '주거' },
+      { key: 'health', label: '의료' },
+      { key: 'film', label: '여가' },
+      { key: 'gift', label: '선물' },
+      { key: 'book', label: '교육' },
+      { key: 'shirt', label: '의류' },
+      { key: 'phone', label: '통신' },
+      { key: 'zap', label: '공과금' },
+      { key: 'plane', label: '여행' },
+      { key: 'briefcase', label: '급여' },
+      { key: 'coins', label: '부수입' },
+      { key: 'landmark', label: '금융' },
+      { key: 'more', label: '기타' },
+    ];
+
+    const CATEGORY_COLORS = [
+      { id: 'orange', bg: 'bg-orange-50', text: 'text-orange-600', bar: 'bg-orange-500', dot: 'bg-orange-500' },
+      { id: 'amber', bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500', dot: 'bg-amber-500' },
+      { id: 'emerald', bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+      { id: 'sky', bg: 'bg-sky-50', text: 'text-sky-600', bar: 'bg-sky-500', dot: 'bg-sky-500' },
+      { id: 'indigo', bg: 'bg-indigo-50', text: 'text-indigo-600', bar: 'bg-indigo-500', dot: 'bg-indigo-500' },
+      { id: 'rose', bg: 'bg-rose-50', text: 'text-rose-600', bar: 'bg-rose-500', dot: 'bg-rose-500' },
+      { id: 'purple', bg: 'bg-purple-50', text: 'text-purple-600', bar: 'bg-purple-500', dot: 'bg-purple-500' },
+      { id: 'teal', bg: 'bg-teal-50', text: 'text-teal-600', bar: 'bg-teal-500', dot: 'bg-teal-500' },
+      { id: 'neutral', bg: 'bg-neutral-100', text: 'text-neutral-600', bar: 'bg-neutral-500', dot: 'bg-neutral-500' },
+    ];
+
+    const THEME_PRESETS = [
+      {
+        id: 'charcoal',
+        name: '차콜 블랙',
+        swatch: 'bg-neutral-900',
+        primaryBg: 'bg-neutral-900',
+        primaryHover: 'hover:bg-neutral-800',
+        primaryText: 'text-neutral-900',
+        primaryBorder: 'border-neutral-900',
+        softBg: 'bg-pink-100/70',
+        calendarSelected: 'bg-pink-100/80 border-neutral-900',
+        focusBorder: 'focus:border-neutral-900',
+        focusWithinBorder: 'focus-within:border-neutral-900',
+      },
+      {
+        id: 'indigo',
+        name: '딥 인디고',
+        swatch: 'bg-indigo-600',
+        primaryBg: 'bg-indigo-600',
+        primaryHover: 'hover:bg-indigo-700',
+        primaryText: 'text-indigo-600',
+        primaryBorder: 'border-indigo-600',
+        softBg: 'bg-indigo-50',
+        calendarSelected: 'bg-indigo-50/70 border-indigo-600',
+        focusBorder: 'focus:border-indigo-600',
+        focusWithinBorder: 'focus-within:border-indigo-600',
+      },
+      {
+        id: 'emerald',
+        name: '포레스트 그린',
+        swatch: 'bg-emerald-600',
+        primaryBg: 'bg-emerald-600',
+        primaryHover: 'hover:bg-emerald-700',
+        primaryText: 'text-emerald-700',
+        primaryBorder: 'border-emerald-600',
+        softBg: 'bg-emerald-50',
+        calendarSelected: 'bg-emerald-50/70 border-emerald-600',
+        focusBorder: 'focus:border-emerald-600',
+        focusWithinBorder: 'focus-within:border-emerald-600',
+      },
+      {
+        id: 'sky',
+        name: '오션 블루',
+        swatch: 'bg-sky-600',
+        primaryBg: 'bg-sky-600',
+        primaryHover: 'hover:bg-sky-700',
+        primaryText: 'text-sky-700',
+        primaryBorder: 'border-sky-600',
+        softBg: 'bg-sky-50',
+        calendarSelected: 'bg-sky-50/70 border-sky-600',
+        focusBorder: 'focus:border-sky-600',
+        focusWithinBorder: 'focus-within:border-sky-600',
+      },
+      {
+        id: 'rose',
+        name: '코랄 로즈',
+        swatch: 'bg-rose-600',
+        primaryBg: 'bg-rose-600',
+        primaryHover: 'hover:bg-rose-700',
+        primaryText: 'text-rose-600',
+        primaryBorder: 'border-rose-600',
+        softBg: 'bg-rose-100/70',
+        calendarSelected: 'bg-rose-100/70 border-rose-600',
+        focusBorder: 'focus:border-rose-600',
+        focusWithinBorder: 'focus-within:border-rose-600',
+      },
+      {
+        id: 'amber',
+        name: '웜 앰버',
+        swatch: 'bg-amber-600',
+        primaryBg: 'bg-amber-600',
+        primaryHover: 'hover:bg-amber-700',
+        primaryText: 'text-amber-700',
+        primaryBorder: 'border-amber-600',
+        softBg: 'bg-amber-50',
+        calendarSelected: 'bg-amber-50/70 border-amber-600',
+        focusBorder: 'focus:border-amber-600',
+        focusWithinBorder: 'focus-within:border-amber-600',
+      },
+    ];
+
+    const DEFAULT_CATEGORIES = {
+      expense: [
+        { id: 'food', name: '식비', iconKey: 'utensils', bg: 'bg-orange-50', text: 'text-orange-600', bar: 'bg-orange-500' },
+        { id: 'cafe', name: '카페/간식', iconKey: 'coffee', bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500' },
+        { id: 'mart', name: '생활/마트', iconKey: 'cart', bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500' },
+        { id: 'transport', name: '교통/차량', iconKey: 'car', bg: 'bg-sky-50', text: 'text-sky-600', bar: 'bg-sky-500' },
+        { id: 'housing', name: '주거/통신', iconKey: 'home', bg: 'bg-indigo-50', text: 'text-indigo-600', bar: 'bg-indigo-500' },
+        { id: 'health', name: '의료/건강', iconKey: 'health', bg: 'bg-rose-50', text: 'text-rose-600', bar: 'bg-rose-500' },
+        { id: 'culture', name: '문화/여가', iconKey: 'film', bg: 'bg-purple-50', text: 'text-purple-600', bar: 'bg-purple-500' },
+        { id: 'etc_exp', name: '기타', iconKey: 'more', bg: 'bg-neutral-100', text: 'text-neutral-600', bar: 'bg-neutral-500' },
+      ],
+      income: [
+        { id: 'salary', name: '급여/연금', iconKey: 'briefcase', bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500' },
+        { id: 'side', name: '부수입', iconKey: 'coins', bg: 'bg-teal-50', text: 'text-teal-600', bar: 'bg-teal-500' },
+        { id: 'finance', name: '금융/배당', iconKey: 'landmark', bg: 'bg-sky-50', text: 'text-sky-600', bar: 'bg-sky-500' },
+        { id: 'etc_inc', name: '기타수입', iconKey: 'more', bg: 'bg-neutral-100', text: 'text-neutral-600', bar: 'bg-neutral-500' },
+      ],
+    };
+
+    const QUICK_AMOUNTS = [
+      { label: '+1천', value: 1000 },
+      { label: '+5천', value: 5000 },
+      { label: '+1만', value: 10000 },
+      { label: '+5만', value: 50000 },
+    ];
+
+    const formatDateString = (year, month, day) => {
+      return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    };
+
+    const getTodayString = () => {
+      const now = new Date();
+      return formatDateString(now.getFullYear(), now.getMonth(), now.getDate());
+    };
+
+    const generateInitialData = () => {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth();
+      const today = now.getDate();
+      const safeDay = (d) => Math.min(d, today > 1 ? today : 28);
+
+      return [
+        { id: '1', date: formatDateString(y, m, 1), type: 'income', category: 'salary', amount: 3200000, memo: '정기 급여' },
+        { id: '2', date: formatDateString(y, m, 1), type: 'expense', category: 'housing', amount: 125000, memo: '관리비·통신비' },
+        { id: '3', date: formatDateString(y, m, 2), type: 'expense', category: 'mart', amount: 48500, memo: '마트 장보기' },
+        { id: '4', date: formatDateString(y, m, 2), type: 'expense', category: 'cafe', amount: 4500, memo: '아메리카노' },
+        { id: '5', date: formatDateString(y, m, safeDay(4)), type: 'expense', category: 'food', amount: 11000, memo: '점심 식사' },
+        { id: '6', date: formatDateString(y, m, safeDay(4)), type: 'expense', category: 'transport', amount: 55000, memo: '차량 주유' },
+        { id: '7', date: formatDateString(y, m, safeDay(6)), type: 'income', category: 'side', amount: 85000, memo: '중고 판매' },
+        { id: '8', date: formatDateString(y, m, safeDay(7)), type: 'expense', category: 'food', amount: 28000, memo: '저녁 외식' },
+        { id: '9', date: formatDateString(y, m, safeDay(8)), type: 'expense', category: 'health', amount: 14200, memo: '약국 상비약' },
+      ];
+    };
+
+    const STORAGE_KEY_TX = 'youngsik_budget_tx_v3';
+    const STORAGE_KEY_BUDGET = 'youngsik_budget_goal_v3';
+    const STORAGE_KEY_CATEGORIES = 'youngsik_budget_categories_v1';
+    const STORAGE_KEY_THEME = 'youngsik_budget_theme_v1';
+    const STORAGE_KEY_PIN = 'youngsik_budget_pin_v1';
+    const STORAGE_KEY_PUSH_AUTO = 'youngsik_budget_push_auto_v1';
+    const STORAGE_KEY_PUSH_LOGS = 'youngsik_budget_push_logs_v1';
+
+    const SAMPLE_CARD_EXPENSE_PUSHES = [
+      '[신한카드] 스타벅스 익산점 5,800원 일시불 승인',
+      '[KB국민카드] 배달의민족 23,500원 결제 승인 누적 318,000원',
+      '[삼성카드] 12/09 14:20 이마트 익산점 42,800원 일시불 승인',
+      '[현대카드] SK에너지 주유소 60,000원 승인',
+      '[우리카드] 온누리약국 12,400원 일시불 승인',
+      '[NH농협카드] GS25 편의점 4,300원 체크카드 승인',
+    ];
+
+    // 카드 지출 푸시 알림 전용 자동 분석 파서 (지출만 반영 + 가맹점 상호명 추출)
+    const parseCardExpensePushNotification = (rawText, categories, fallbackDate) => {
+      const cleanedRaw = rawText.trim();
+      if (!cleanedRaw) return null;
+
+      const incomeOrDepositRegex = /(입금|급여|월급|연금|송금받음|환급|이자|배당|캐시백|보너스|상여|계좌이체)/;
+      const cardExpenseSignalRegex = /(카드|승인|결제|일시불|할부|체크|신용|페이)/;
+
+      if (incomeOrDepositRegex.test(cleanedRaw) && !cardExpenseSignalRegex.test(cleanedRaw)) {
+        return { ignored: true, reason: 'income' };
+      }
+      if (!cardExpenseSignalRegex.test(cleanedRaw)) {
+        return { ignored: true, reason: 'not_card' };
+      }
+
+      const textWithoutBalance = cleanedRaw.replace(
+        /(?:잔액|누적|한도|사용가능|잔여)\s*[:：]?\s*[\d,]+\s*원?/g,
+        ' '
+      );
+
+      const wonMatch = textWithoutBalance.match(/([\d,]+)\s*원/);
+      const fallbackNumMatch = textWithoutBalance.match(/(?:^|\s)([\d,]{3,})(?:\s|$)/);
+      const amountStr = wonMatch?.[1] || fallbackNumMatch?.[1];
+      const amount = amountStr ? Number(amountStr.replace(/,/g, '')) : 0;
+      if (!amount || amount <= 0) return null;
+
+      const now = new Date();
+      let parsedDate = fallbackDate;
+      const fullDateMatch = cleanedRaw.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+      const shortDateMatch = cleanedRaw.match(/(?:^|\s)(\d{1,2})[/.](\d{1,2})(?:\s|$)/);
+      if (fullDateMatch) {
+        parsedDate = formatDateString(
+          Number(fullDateMatch[1]),
+          Number(fullDateMatch[2]) - 1,
+          Number(fullDateMatch[3])
+        );
+      } else if (shortDateMatch) {
+        const mm = Number(shortDateMatch[1]);
+        const dd = Number(shortDateMatch[2]);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+          parsedDate = formatDateString(now.getFullYear(), mm - 1, dd);
+        }
+      }
+
+      const sourceMatch = cleanedRaw.match(/\[([^\]]+)\]/);
+      const source = sourceMatch ? sourceMatch[1].replace(/Web발신/i, '').trim() : '카드알림';
+
+      let merchantName = textWithoutBalance
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\d{4}[-./]\d{1,2}[-./]\d{1,2}/g, ' ')
+        .replace(/(?:^|\s)\d{1,2}[/.]\d{1,2}(?:\s|$)/g, ' ')
+        .replace(/\d{1,2}:\d{2}(?::\d{2})?/g, ' ')
+        .replace(/[\d,]+\s*원/g, ' ')
+        .replace(/\(\s*(?:일시불|\d+개월\s*할부|할부|체크|신용)\s*\)/g, ' ')
+        .replace(/\d+개월\s*할부/g, ' ')
+        .replace(/[가-힣]\*[가-힣]?님?/g, ' ')
+        .replace(/\d{4}\*+\d*/g, ' ')
+        .replace(/(?:일시불|할부|체크카드|신용카드|법인카드|가족카드|승인완료|결제완료|승인|결제|출금|사용|Web발신|본인|가족|국내|해외|정상|완료|이용|카드)/g, ' ')
+        .replace(/[()[\]{}]/g, ' ')
+        .replace(/^[\s:/·,-]+|[\s:/·,-]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const matchExpenseCategory = (text) => {
+        const list = categories.expense || [];
+        const findByIdOrName = (ids, keywords) => {
+          const byId = list.find((c) => ids.includes(c.id));
+          if (byId) return byId.id;
+          const byName = list.find((c) => keywords.some((k) => c.name.includes(k)));
+          return byName?.id;
+        };
+
+        if (/(스타벅스|이디야|투썸|메가커피|컴포즈|카페|커피|베이커리|빵|디저트)/.test(text)) {
+          return findByIdOrName(['cafe'], ['카페', '간식']) || list[0]?.id || 'cafe';
+        }
+        if (/(배달|배민|요기요|쿠팡이츠|식당|김밥|치킨|피자|국밥|고기|식사|점심|저녁|음식|반점|분식)/.test(text)) {
+          return findByIdOrName(['food'], ['식비', '식사']) || list[0]?.id || 'food';
+        }
+        if (/(이마트|홈플러스|롯데마트|마트|GS25|CU|세븐일레븐|편의점|쿠팡|다이소|올리브영|하나로)/.test(text)) {
+          return findByIdOrName(['mart'], ['마트', '생활', '쇼핑']) || list[0]?.id || 'mart';
+        }
+        if (/(주유|SK에너지|GS칼텍스|택시|카카오T|코레일|버스|지하철|티머니|하이패스|주차)/.test(text)) {
+          return findByIdOrName(['transport'], ['교통', '차량']) || list[0]?.id || 'transport';
+        }
+        if (/(약국|병원|의원|치과|한의원|내과|건강)/.test(text)) {
+          return findByIdOrName(['health'], ['의료', '건강']) || list[0]?.id || 'health';
+        }
+        if (/(통신|SKT|KT|LG U+|관리비|전기|가스|수도|월세)/.test(text)) {
+          return findByIdOrName(['housing'], ['주거', '통신']) || list[0]?.id || 'housing';
+        }
+        if (/(CGV|롯데시네마|메가박스|넷플릭스|유튜브|영화|도서|교보문고|여가)/.test(text)) {
+          return findByIdOrName(['culture'], ['문화', '여가']) || list[0]?.id || 'culture';
+        }
+        return findByIdOrName(['etc_exp'], ['기타']) || list[0]?.id || 'etc_exp';
+      };
+
+      const category = matchExpenseCategory(`${merchantName} ${cleanedRaw}`);
+      if (!merchantName) {
+        merchantName = `${source} 가맹점`;
+      }
+
+      return {
+        type: 'expense',
+        amount,
+        date: parsedDate,
+        category,
+        memo: merchantName,
+        merchant: merchantName,
+        source: source || '카드알림',
+        rawText: cleanedRaw,
+      };
+    };
+
+    // =========================================================================
+    // 3. 메인 애플리케이션 컴포넌트
+    // =========================================================================
+    function App() {
+      const todayStr = useMemo(() => getTodayString(), []);
+      const [currentDate, setCurrentDate] = useState(() => new Date());
+      const [selectedDate, setSelectedDate] = useState(todayStr);
+      const [activePage, setActivePage] = useState('add');
+
+      const [categories, setCategories] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_CATEGORIES);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed?.expense?.length && parsed?.income?.length) return parsed;
+          }
+        } catch (e) {}
+        return DEFAULT_CATEGORIES;
+      });
+
+      const [themeId, setThemeId] = useState(() => {
+        try {
+          return localStorage.getItem(STORAGE_KEY_THEME) || 'charcoal';
+        } catch (e) {
+          return 'charcoal';
+        }
+      });
+
+      const theme = useMemo(
+        () => THEME_PRESETS.find((t) => t.id === themeId) || THEME_PRESETS[0],
+        [themeId]
+      );
+
+      const [savedPin, setSavedPin] = useState(() => {
+        try {
+          return localStorage.getItem(STORAGE_KEY_PIN) || '';
+        } catch (e) {
+          return '';
+        }
+      });
+      const [isLocked, setIsLocked] = useState(() => {
+        try {
+          return Boolean(localStorage.getItem(STORAGE_KEY_PIN));
+        } catch (e) {
+          return false;
+        }
+      });
+      const [pinAttempt, setPinAttempt] = useState('');
+      const [pinError, setPinError] = useState('');
+      const [newPinInput, setNewPinInput] = useState('');
+      const [confirmPinInput, setConfirmPinInput] = useState('');
+
+      const [catManageType, setCatManageType] = useState('expense');
+      const [newCatName, setNewCatName] = useState('');
+      const [newCatIconKey, setNewCatIconKey] = useState('utensils');
+      const [newCatColorId, setNewCatColorId] = useState('orange');
+
+      const restoreFileInputRef = useRef(null);
+
+      const [transactions, setTransactions] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_TX);
+          if (saved) return JSON.parse(saved);
+        } catch (e) {}
+        return generateInitialData();
+      });
+
+      const [monthlyBudget, setMonthlyBudget] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_BUDGET);
+          if (saved) return Number(saved);
+        } catch (e) {}
+        return 1500000;
+      });
+
+      const [isEditingBudget, setIsEditingBudget] = useState(false);
+      const [budgetInput, setBudgetInput] = useState(String(monthlyBudget));
+
+      const [formType, setFormType] = useState('expense');
+      const [formCategory, setFormCategory] = useState(() => categories.expense[0]?.id || 'food');
+      const [formAmount, setFormAmount] = useState('');
+      const [formMemo, setFormMemo] = useState('');
+      const [formDate, setFormDate] = useState(todayStr);
+      const [editingTxId, setEditingTxId] = useState(null);
+
+      const [filterType, setFilterType] = useState('all');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [historyMode, setHistoryMode] = useState('monthly');
+      const [historyStartDate, setHistoryStartDate] = useState(() => {
+        const now = new Date();
+        return formatDateString(now.getFullYear(), now.getMonth(), 1);
+      });
+      const [historyEndDate, setHistoryEndDate] = useState(() => getTodayString());
+
+      const [confirmReset, setConfirmReset] = useState(false);
+      const [confirmSettingsReset, setConfirmSettingsReset] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [isFullscreen, setIsFullscreen] = useState(false);
+
+      const [statsMode, setStatsMode] = useState('monthly');
+      const [customStartDate, setCustomStartDate] = useState(() => {
+        const now = new Date();
+        return formatDateString(now.getFullYear(), now.getMonth(), 1);
+      });
+      const [customEndDate, setCustomEndDate] = useState(() => getTodayString());
+      const [customCatType, setCustomCatType] = useState('expense');
+
+      const [pushAutoSync, setPushAutoSync] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_PUSH_AUTO);
+          return saved === null ? true : saved === 'true';
+        } catch (e) {
+          return true;
+        }
+      });
+      const [pushLogs, setPushLogs] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_PUSH_LOGS);
+          if (saved) return JSON.parse(saved);
+        } catch (e) {}
+        return [];
+      });
+      const [isPushModalOpen, setIsPushModalOpen] = useState(false);
+      const [pushPasteInput, setPushPasteInput] = useState('');
+      const [livePushBanner, setLivePushBanner] = useState(null);
+      const sampleIdxRef = useRef(0);
+      const processPushRef = useRef(null);
+      const isAndroidBridge = typeof window !== 'undefined' && Boolean(window.AndroidBridge);
+
+      const showToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 2400);
+      };
+
+      // Website 2 APK Builder WebView 및 브라우저 공용 파일 저장 헬퍼
+      const downloadFileSafe = (filename, content, mimeType, successMsg) => {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
+            window.AndroidBridge.saveFile(filename, mimeType, content);
+            showToast(successMsg);
+            return;
+          }
+          const blob = new Blob([content], { type: mimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(successMsg);
+        } catch (err) {
+          console.error('파일 저장 오류:', err);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(content).then(() => {
+              showToast('파일 저장 대신 클립보드에 데이터를 복사했습니다.');
+            }).catch(() => {
+              showToast('파일 저장에 실패했습니다. 앱의 저장소 권한을 확인해 주세요.');
+            });
+          } else {
+            showToast('파일 저장에 실패했습니다. 앱의 저장소 권한을 확인해 주세요.');
+          }
+        }
+      };
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions)); } catch (e) {}
+      }, [transactions]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_BUDGET, String(monthlyBudget)); } catch (e) {}
+      }, [monthlyBudget]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_CATEGORIES, JSON.stringify(categories)); } catch (e) {}
+      }, [categories]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_THEME, themeId); } catch (e) {}
+      }, [themeId]);
+
+      useEffect(() => {
+        try {
+          if (savedPin) localStorage.setItem(STORAGE_KEY_PIN, savedPin);
+          else localStorage.removeItem(STORAGE_KEY_PIN);
+        } catch (e) {}
+      }, [savedPin]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_PUSH_AUTO, String(pushAutoSync)); } catch (e) {}
+      }, [pushAutoSync]);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY_PUSH_LOGS, JSON.stringify(pushLogs)); } catch (e) {}
+      }, [pushLogs]);
+
+      useEffect(() => {
+        if (!editingTxId) setFormDate(selectedDate);
+      }, [selectedDate, editingTxId]);
+
+      useEffect(() => {
+        const list = categories[formType] || [];
+        if (list.length > 0 && !list.some((c) => c.id === formCategory)) {
+          setFormCategory(list[0].id);
+        }
+      }, [categories, formType, formCategory]);
+
+      useEffect(() => {
+        const handleFsChange = () => {
+          setIsFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+        };
+        document.addEventListener('fullscreenchange', handleFsChange);
+        document.addEventListener('webkitfullscreenchange', handleFsChange);
+        return () => {
+          document.removeEventListener('fullscreenchange', handleFsChange);
+          document.removeEventListener('webkitfullscreenchange', handleFsChange);
+        };
+      }, []);
+
+      const handleToggleFullscreen = async () => {
+        try {
+          const docEl = document.documentElement;
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (docEl.requestFullscreen) await docEl.requestFullscreen();
+            else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+            else showToast('이미 풀화면 앱 환경입니다.');
+          } else if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        } catch (e) {
+          showToast('전체화면 전환이 제한되어 있습니다.');
+        }
+      };
+
+      useEffect(() => {
+        if (!isLocked) return;
+        const onKeyDown = (e) => {
+          if (e.key >= '0' && e.key <= '9') handlePinDigit(e.key);
+          else if (e.key === 'Backspace') {
+            setPinAttempt((prev) => prev.slice(0, -1));
+            setPinError('');
+          }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+      }, [isLocked, pinAttempt, savedPin]);
+
+      const processIncomingPushText = (rawInput, forceAutoApply = false) => {
+        const lines = rawInput
+          .split(/\n+/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+
+        if (lines.length === 0) {
+          showToast('분석할 카드 지출 푸시 알림 내용을 입력해 주세요.');
+          return 0;
+        }
+
+        const appliedTxs = [];
+        const newLogs = [];
+        let ignoredCount = 0;
+        const shouldAutoApply = forceAutoApply || pushAutoSync;
+
+        lines.forEach((line, index) => {
+          const parsed = parseCardExpensePushNotification(line, categories, todayStr);
+          if (!parsed) return;
+          if (parsed.ignored) {
+            ignoredCount += 1;
+            return;
+          }
+
+          const txId = shouldAutoApply
+            ? `push-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`
+            : null;
+
+          if (shouldAutoApply) {
+            appliedTxs.push({
+              id: txId,
+              date: parsed.date,
+              type: 'expense',
+              category: parsed.category,
+              amount: parsed.amount,
+              memo: parsed.memo,
+            });
+          }
+
+          newLogs.push({
+            id: `log-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+            txId,
+            status: shouldAutoApply ? 'applied' : 'pending',
+            receivedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+            ...parsed,
+          });
+        });
+
+        if (newLogs.length === 0) {
+          if (ignoredCount > 0) showToast('카드 지출(결제·승인) 푸시 알림만 자동 반영됩니다.');
+          else showToast('금액이 포함된 카드 결제 알림 형식을 찾지 못했습니다.');
+          return 0;
+        }
+
+        if (appliedTxs.length > 0) {
+          setTransactions((prev) => [...appliedTxs, ...prev]);
+          const latest = newLogs[0];
+          setLivePushBanner({ ...latest, totalCount: appliedTxs.length });
+          setTimeout(() => {
+            setLivePushBanner((prev) => (prev?.id === latest.id ? null : prev));
+          }, 4500);
+        } else {
+          showToast(`${newLogs.length}건의 카드 지출 알림이 대기함에 보관되었습니다.`);
+        }
+
+        setPushLogs((prev) => [...newLogs, ...prev].slice(0, 30));
+        return newLogs.length;
+      };
+
+      const handleSimulateCardExpensePush = () => {
+        const idx = sampleIdxRef.current % SAMPLE_CARD_EXPENSE_PUSHES.length;
+        sampleIdxRef.current += 1;
+        processIncomingPushText(SAMPLE_CARD_EXPENSE_PUSHES[idx], false);
+      };
+
+      // Android Studio 네이티브 연동 브릿지 (실제 카드 푸시 수신 & 스마트폰 뒤로가기 버튼)
+      processPushRef.current = processIncomingPushText;
+
+      useEffect(() => {
+        window.onAndroidCardPush = (rawText) => {
+          if (typeof rawText === 'string' && rawText.trim() && processPushRef.current) {
+            return processPushRef.current(rawText, false);
+          }
+          return 0;
+        };
+
+        window.handleAndroidBackPress = () => {
+          if (isPushModalOpen) {
+            setIsPushModalOpen(false);
+            return true;
+          }
+          if (editingTxId) {
+            setEditingTxId(null);
+            setFormAmount('');
+            setFormMemo('');
+            return true;
+          }
+          if (activePage !== 'add') {
+            setActivePage('add');
+            return true;
+          }
+          return false;
+        };
+
+        // 앱 마운트 완료를 Android에 알려 대기 중이던 백그라운드 카드 푸시 내역 즉시 수신
+        if (window.AndroidBridge && typeof window.AndroidBridge.onWebAppReady === 'function') {
+          window.AndroidBridge.onWebAppReady();
+        }
+
+        return () => {
+          delete window.onAndroidCardPush;
+          delete window.handleAndroidBackPress;
+        };
+      }, [isPushModalOpen, editingTxId, activePage]);
+
+      const handleApplyPendingLog = (logItem) => {
+        const txId = `push-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const newTx = {
+          id: txId,
+          date: logItem.date,
+          type: 'expense',
+          category: logItem.category,
+          amount: logItem.amount,
+          memo: logItem.memo,
+        };
+        setTransactions((prev) => [newTx, ...prev]);
+        setPushLogs((prev) =>
+          prev.map((item) => (item.id === logItem.id ? { ...item, status: 'applied', txId } : item))
+        );
+        showToast(`${logItem.memo} -${logItem.amount.toLocaleString()}원을 지출에 반영했습니다.`);
+      };
+
+      const handleUndoPushLog = (logItem) => {
+        if (logItem.txId) {
+          setTransactions((prev) => prev.filter((tx) => tx.id !== logItem.txId));
+        }
+        setPushLogs((prev) => prev.filter((item) => item.id !== logItem.id));
+        if (livePushBanner?.id === logItem.id) setLivePushBanner(null);
+        showToast('자동 반영된 알림 내역을 취소했습니다.');
+      };
+
+      const handlePasteFromClipboard = async () => {
+        try {
+          if (navigator.clipboard?.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text.trim()) {
+              setPushPasteInput(text);
+              showToast('클립보드 내용을 붙여넣었습니다.');
+              return;
+            }
+          }
+          showToast('입력창을 길게 눌러 직접 붙여넣기 해주세요.');
+        } catch (e) {
+          showToast('입력창을 길게 눌러 직접 붙여넣기 해주세요.');
+        }
+      };
+
+      const pendingPushCount = useMemo(
+        () => pushLogs.filter((l) => l.status === 'pending').length,
+        [pushLogs]
+      );
+
+      const viewYear = currentDate.getFullYear();
+      const viewMonth = currentDate.getMonth();
+      const viewMonthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+
+      const getCategoryMeta = (type, catId) => {
+        const found = categories[type]?.find((c) => c.id === catId);
+        if (found) {
+          return { ...found, icon: ICON_MAP[found.iconKey] || MoreHorizontal };
+        }
+        return {
+          id: catId,
+          name: '기타',
+          iconKey: 'more',
+          icon: MoreHorizontal,
+          bg: 'bg-neutral-100',
+          text: 'text-neutral-600',
+          bar: 'bg-neutral-500',
+        };
+      };
+
+      const monthTransactions = useMemo(() => {
+        return transactions
+          .filter((tx) => tx.date.startsWith(viewMonthPrefix))
+          .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+      }, [transactions, viewMonthPrefix]);
+
+      const summary = useMemo(() => {
+        let income = 0;
+        let expense = 0;
+        monthTransactions.forEach((tx) => {
+          if (tx.type === 'income') income += tx.amount;
+          else expense += tx.amount;
+        });
+        const balance = income - expense;
+        const rawPercent = monthlyBudget > 0 ? Math.round((expense / monthlyBudget) * 100) : 0;
+        const budgetPercent = Math.min(rawPercent, 100);
+        return { income, expense, balance, rawPercent, budgetPercent };
+      }, [monthTransactions, monthlyBudget]);
+
+      const allTimeSummary = useMemo(() => {
+        let income = 0;
+        let expense = 0;
+        transactions.forEach((tx) => {
+          if (tx.type === 'income') income += tx.amount;
+          else expense += tx.amount;
+        });
+        return { income, expense, balance: income - expense, count: transactions.length };
+      }, [transactions]);
+
+      const dailyMap = useMemo(() => {
+        const map = {};
+        monthTransactions.forEach((tx) => {
+          if (!map[tx.date]) map[tx.date] = { income: 0, expense: 0, items: [] };
+          if (tx.type === 'income') map[tx.date].income += tx.amount;
+          else map[tx.date].expense += tx.amount;
+          map[tx.date].items.push(tx);
+        });
+        return map;
+      }, [monthTransactions]);
+
+      const categoryStats = useMemo(() => {
+        const totals = {};
+        let totalExp = 0;
+        monthTransactions
+          .filter((tx) => tx.type === 'expense')
+          .forEach((tx) => {
+            totals[tx.category] = (totals[tx.category] || 0) + tx.amount;
+            totalExp += tx.amount;
+          });
+
+        const list = Object.keys(totals)
+          .map((catId) => {
+            const meta = getCategoryMeta('expense', catId);
+            return {
+              ...meta,
+              amount: totals[catId],
+              percent: totalExp > 0 ? Math.round((totals[catId] / totalExp) * 100) : 0,
+            };
+          })
+          .filter((item) => item.amount > 0)
+          .sort((a, b) => b.amount - a.amount);
+
+        return { list, totalExp };
+      }, [monthTransactions, categories]);
+
+      const monthlyTrendStats = useMemo(() => {
+        const months = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(viewYear, viewMonth - i, 1);
+          const y = d.getFullYear();
+          const m = d.getMonth();
+          const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+          let income = 0;
+          let expense = 0;
+          let count = 0;
+          transactions.forEach((tx) => {
+            if (tx.date.startsWith(prefix)) {
+              if (tx.type === 'income') income += tx.amount;
+              else expense += tx.amount;
+              count += 1;
+            }
+          });
+          months.push({
+            year: y,
+            month: m,
+            prefix,
+            label: `${m + 1}월`,
+            fullLabel: `${y}.${String(m + 1).padStart(2, '0')}`,
+            income,
+            expense,
+            balance: income - expense,
+            count,
+          });
+        }
+        const maxVal = Math.max(1, ...months.map((item) => Math.max(item.income, item.expense)));
+        return { months, maxVal };
+      }, [transactions, viewYear, viewMonth]);
+
+      const customRangeStats = useMemo(() => {
+        const start = customStartDate <= customEndDate ? customStartDate : customEndDate;
+        const end = customStartDate <= customEndDate ? customEndDate : customStartDate;
+
+        const list = transactions
+          .filter((tx) => tx.date >= start && tx.date <= end)
+          .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+        let income = 0;
+        let expense = 0;
+        const expTotals = {};
+        const incTotals = {};
+
+        list.forEach((tx) => {
+          if (tx.type === 'income') {
+            income += tx.amount;
+            incTotals[tx.category] = (incTotals[tx.category] || 0) + tx.amount;
+          } else {
+            expense += tx.amount;
+            expTotals[tx.category] = (expTotals[tx.category] || 0) + tx.amount;
+          }
+        });
+
+        const buildCatStats = (typeKey, totalsObj, totalSum) =>
+          Object.keys(totalsObj)
+            .map((catId) => {
+              const meta = getCategoryMeta(typeKey, catId);
+              return {
+                ...meta,
+                amount: totalsObj[catId],
+                percent: totalSum > 0 ? Math.round((totalsObj[catId] / totalSum) * 100) : 0,
+              };
+            })
+            .filter((item) => item.amount > 0)
+            .sort((a, b) => b.amount - a.amount);
+
+        return {
+          start,
+          end,
+          list,
+          count: list.length,
+          income,
+          expense,
+          balance: income - expense,
+          expenseCategories: buildCatStats('expense', expTotals, expense),
+          incomeCategories: buildCatStats('income', incTotals, income),
+        };
+      }, [transactions, customStartDate, customEndDate, categories]);
+
+      const calendarDays = useMemo(() => {
+        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+        const lastDate = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const days = [];
+        for (let i = 0; i < firstDay; i++) days.push(null);
+        for (let d = 1; d <= lastDate; d++) days.push(d);
+        return days;
+      }, [viewYear, viewMonth]);
+
+      const filteredHistory = useMemo(() => {
+        let baseList = monthTransactions;
+
+        if (historyMode === 'custom') {
+          const start = historyStartDate <= historyEndDate ? historyStartDate : historyEndDate;
+          const end = historyStartDate <= historyEndDate ? historyEndDate : historyStartDate;
+          baseList = transactions
+            .filter((tx) => tx.date >= start && tx.date <= end)
+            .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+        }
+
+        return baseList.filter((tx) => {
+          if (filterType !== 'all' && tx.type !== filterType) return false;
+          if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            const cat = getCategoryMeta(tx.type, tx.category);
+            return tx.memo.toLowerCase().includes(q) || cat.name.toLowerCase().includes(q);
+          }
+          return true;
+        });
+      }, [monthTransactions, transactions, historyMode, historyStartDate, historyEndDate, filterType, searchQuery, categories]);
+
+      const filteredHistorySummary = useMemo(() => {
+        let income = 0;
+        let expense = 0;
+        filteredHistory.forEach((tx) => {
+          if (tx.type === 'income') income += tx.amount;
+          else expense += tx.amount;
+        });
+        return { income, expense, count: filteredHistory.length };
+      }, [filteredHistory]);
+
+      const handleAddCategory = (e) => {
+        e.preventDefault();
+        const trimmed = newCatName.trim();
+        if (!trimmed) {
+          showToast('카테고리 이름을 입력해 주세요.');
+          return;
+        }
+        const exists = categories[catManageType].some((c) => c.name === trimmed);
+        if (exists) {
+          showToast('이미 같은 이름의 카테고리가 있습니다.');
+          return;
+        }
+        const colorObj = CATEGORY_COLORS.find((c) => c.id === newCatColorId) || CATEGORY_COLORS[0];
+        const newCat = {
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: trimmed,
+          iconKey: newCatIconKey,
+          bg: colorObj.bg,
+          text: colorObj.text,
+          bar: colorObj.bar,
+        };
+        setCategories((prev) => ({
+          ...prev,
+          [catManageType]: [...prev[catManageType], newCat],
+        }));
+        setNewCatName('');
+        showToast(`'${trimmed}' 카테고리를 추가했습니다.`);
+      };
+
+      const handleDeleteCategory = (type, catId) => {
+        if (categories[type].length <= 1) {
+          showToast('최소 1개의 카테고리는 유지되어야 합니다.');
+          return;
+        }
+        const target = categories[type].find((c) => c.id === catId);
+        setCategories((prev) => ({
+          ...prev,
+          [type]: prev[type].filter((c) => c.id !== catId),
+        }));
+        showToast(`'${target?.name || '카테고리'}'를 삭제했습니다.`);
+      };
+
+      const handleSavePin = (e) => {
+        e.preventDefault();
+        if (!/^\d{4}$/.test(newPinInput)) {
+          showToast('숫자 4자리를 입력해 주세요.');
+          return;
+        }
+        if (newPinInput !== confirmPinInput) {
+          showToast('비밀번호 확인이 일치하지 않습니다.');
+          return;
+        }
+        setSavedPin(newPinInput);
+        setNewPinInput('');
+        setConfirmPinInput('');
+        showToast('패스워드 잠금이 설정되었습니다.');
+      };
+
+      const handleDisablePin = () => {
+        setSavedPin('');
+        setIsLocked(false);
+        setNewPinInput('');
+        setConfirmPinInput('');
+        showToast('패스워드 잠금을 해제했습니다.');
+      };
+
+      const handleBackupJSON = () => {
+        const backupPayload = {
+          appName: '영식이네 알뜰 가계부',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: { transactions, monthlyBudget, categories, themeId },
+        };
+        const json = JSON.stringify(backupPayload, null, 2);
+        downloadFileSafe(
+          `영식이네_알뜰가계부_백업_${todayStr}.json`,
+          json,
+          'application/json;charset=utf-8;',
+          '백업 파일(JSON)을 저장했습니다.'
+        );
+      };
+
+      const handleRestoreJSON = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            const restored = parsed?.data || parsed;
+            if (!Array.isArray(restored.transactions)) {
+              showToast('올바른 가계부 백업 파일이 아닙니다.');
+              return;
+            }
+            setTransactions(restored.transactions);
+            if (typeof restored.monthlyBudget === 'number' && restored.monthlyBudget > 0) {
+              setMonthlyBudget(restored.monthlyBudget);
+            }
+            if (restored.categories?.expense?.length && restored.categories?.income?.length) {
+              setCategories(restored.categories);
+            }
+            if (restored.themeId && THEME_PRESETS.some((t) => t.id === restored.themeId)) {
+              setThemeId(restored.themeId);
+            }
+            showToast(`${restored.transactions.length}건의 데이터를 복원했습니다.`);
+          } catch (err) {
+            showToast('파일을 읽는 중 오류가 발생했습니다.');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handleExportCSV = (exportAll = false) => {
+        const targetList = exportAll
+          ? [...transactions].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+          : monthTransactions;
+
+        if (targetList.length === 0) {
+          showToast('내보낼 내역이 없습니다.');
+          return;
+        }
+        const headers = ['날짜', '구분', '카테고리', '내용', '금액'];
+        const rows = targetList.map((tx) => {
+          const cat = getCategoryMeta(tx.type, tx.category);
+          return [
+            tx.date,
+            tx.type === 'income' ? '수입' : '지출',
+            cat.name,
+            `"${tx.memo.replace(/"/g, '""')}"`,
+            tx.type === 'income' ? tx.amount : -tx.amount,
+          ].join(',');
+        });
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const filename = exportAll
+          ? `영식이네_알뜰가계부_전체내역_${todayStr}.csv`
+          : `영식이네_알뜰가계부_${viewYear}년_${viewMonth + 1}월.csv`;
+        downloadFileSafe(
+          filename,
+          csv,
+          'text/csv;charset=utf-8;',
+          exportAll ? '전체 내역 CSV를 저장했습니다.' : '월별 CSV를 저장했습니다.'
+        );
+      };
+
+      const handlePrevMonth = () => {
+        const next = new Date(viewYear, viewMonth - 1, 1);
+        setCurrentDate(next);
+        setSelectedDate(formatDateString(next.getFullYear(), next.getMonth(), 1));
+      };
+
+      const handleNextMonth = () => {
+        const next = new Date(viewYear, viewMonth + 1, 1);
+        setCurrentDate(next);
+        setSelectedDate(formatDateString(next.getFullYear(), next.getMonth(), 1));
+      };
+
+      const handleGoToday = () => {
+        setCurrentDate(new Date());
+        setSelectedDate(todayStr);
+      };
+
+      const handleQuickAddAmount = (delta) => {
+        const cur = Number(formAmount.replace(/[^0-9]/g, '')) || 0;
+        setFormAmount(String(cur + delta));
+      };
+
+      const handleFormTypeChange = (nextType) => {
+        setFormType(nextType);
+        if (categories[nextType]?.[0]) setFormCategory(categories[nextType][0].id);
+      };
+
+      const handleStartEdit = (tx) => {
+        setEditingTxId(tx.id);
+        setFormType(tx.type);
+        setFormCategory(tx.category);
+        setFormAmount(String(tx.amount));
+        setFormMemo(tx.memo);
+        setFormDate(tx.date);
+        setActivePage('add');
+      };
+
+      const handleCancelEdit = () => {
+        setEditingTxId(null);
+        setFormType('expense');
+        setFormCategory(categories.expense[0]?.id || 'food');
+        setFormAmount('');
+        setFormMemo('');
+        setFormDate(selectedDate);
+      };
+
+      const handleAddTransaction = (e) => {
+        e.preventDefault();
+        const numericAmount = Number(formAmount.replace(/[^0-9]/g, ''));
+        if (!numericAmount || numericAmount <= 0) {
+          showToast('금액을 입력해 주세요.');
+          return;
+        }
+
+        const catObj = getCategoryMeta(formType, formCategory);
+        const targetDate = formDate || selectedDate;
+        const memoText = formMemo.trim() || catObj.name;
+
+        if (editingTxId) {
+          setTransactions((prev) =>
+            prev.map((item) =>
+              item.id === editingTxId
+                ? { ...item, date: targetDate, type: formType, category: formCategory, amount: numericAmount, memo: memoText }
+                : item
+            )
+          );
+          setEditingTxId(null);
+          showToast('내역을 수정했습니다.');
+        } else {
+          const newTx = {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            date: targetDate,
+            type: formType,
+            category: formCategory,
+            amount: numericAmount,
+            memo: memoText,
+          };
+          setTransactions((prev) => [newTx, ...prev]);
+          showToast(`${numericAmount.toLocaleString()}원이 저장되었습니다.`);
+        }
+
+        const [ty, tm] = targetDate.split('-').map(Number);
+        if (ty && tm) setCurrentDate(new Date(ty, tm - 1, 1));
+        setSelectedDate(targetDate);
+        setFormAmount('');
+        setFormMemo('');
+        setActivePage('calendar');
+      };
+
+      const handleDeleteTransaction = (id) => {
+        setTransactions((prev) => prev.filter((item) => item.id !== id));
+        if (editingTxId === id) handleCancelEdit();
+        showToast('내역을 삭제했습니다.');
+      };
+
+      const handleSaveBudget = () => {
+        const val = Number(budgetInput.replace(/[^0-9]/g, ''));
+        if (val > 0) {
+          setMonthlyBudget(val);
+          setIsEditingBudget(false);
+          showToast(`목표 예산을 ${val.toLocaleString()}원으로 변경했습니다.`);
+        }
+      };
+
+      const handleApplyDatePreset = (preset) => {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = now.getMonth();
+        const d = now.getDate();
+        const endStr = formatDateString(y, m, d);
+
+        if (preset === '7d') {
+          const start = new Date(y, m, d - 6);
+          setCustomStartDate(formatDateString(start.getFullYear(), start.getMonth(), start.getDate()));
+          setCustomEndDate(endStr);
+        } else if (preset === '30d') {
+          const start = new Date(y, m, d - 29);
+          setCustomStartDate(formatDateString(start.getFullYear(), start.getMonth(), start.getDate()));
+          setCustomEndDate(endStr);
+        } else if (preset === '3m') {
+          const start = new Date(y, m - 2, 1);
+          setCustomStartDate(formatDateString(start.getFullYear(), start.getMonth(), 1));
+          setCustomEndDate(endStr);
+        } else if (preset === 'year') {
+          setCustomStartDate(formatDateString(y, 0, 1));
+          setCustomEndDate(endStr);
+        }
+      };
+
+      const handleApplyHistoryPreset = (preset) => {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = now.getMonth();
+        const d = now.getDate();
+        const endStr = formatDateString(y, m, d);
+
+        if (preset === '7d') {
+          const start = new Date(y, m, d - 6);
+          setHistoryStartDate(formatDateString(start.getFullYear(), start.getMonth(), start.getDate()));
+          setHistoryEndDate(endStr);
+        } else if (preset === '30d') {
+          const start = new Date(y, m, d - 29);
+          setHistoryStartDate(formatDateString(start.getFullYear(), start.getMonth(), start.getDate()));
+          setHistoryEndDate(endStr);
+        } else if (preset === '3m') {
+          const start = new Date(y, m - 2, 1);
+          setHistoryStartDate(formatDateString(start.getFullYear(), start.getMonth(), 1));
+          setHistoryEndDate(endStr);
+        } else if (preset === 'year') {
+          setHistoryStartDate(formatDateString(y, 0, 1));
+          setHistoryEndDate(endStr);
+        }
+      };
+
+      const handleExportCustomCSV = () => {
+        if (customRangeStats.list.length === 0) {
+          showToast('선택한 기간에 내보낼 내역이 없습니다.');
+          return;
+        }
+        const headers = ['날짜', '구분', '카테고리', '내용', '금액'];
+        const rows = customRangeStats.list.map((tx) => {
+          const cat = getCategoryMeta(tx.type, tx.category);
+          return [
+            tx.date,
+            tx.type === 'income' ? '수입' : '지출',
+            cat.name,
+            `"${tx.memo.replace(/"/g, '""')}"`,
+            tx.type === 'income' ? tx.amount : -tx.amount,
+          ].join(',');
+        });
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        downloadFileSafe(
+          `영식이네_알뜰가계부_${customRangeStats.start}_${customRangeStats.end}.csv`,
+          csv,
+          'text/csv;charset=utf-8;',
+          '지정 기간 CSV 파일을 저장했습니다.'
+        );
+      };
+
+      const handleResetAll = (fromSettings = false) => {
+        if (fromSettings) {
+          if (!confirmSettingsReset) {
+            setConfirmSettingsReset(true);
+            setTimeout(() => setConfirmSettingsReset(false), 3500);
+            return;
+          }
+          setTransactions([]);
+          setConfirmSettingsReset(false);
+          showToast('모든 수입·지출 데이터를 삭제했습니다.');
+          return;
+        }
+
+        if (!confirmReset) {
+          setConfirmReset(true);
+          setTimeout(() => setConfirmReset(false), 3000);
+          return;
+        }
+        setTransactions([]);
+        setConfirmReset(false);
+        showToast('모든 내역을 초기화했습니다.');
+      };
+
+      const NAV_ITEMS = [
+        { id: 'add', label: '기록', icon: PlusCircle },
+        { id: 'calendar', label: '캘린더', icon: CalendarIcon },
+        { id: 'history', label: '내역', icon: List },
+        { id: 'analytics', label: '통계', icon: PieChart },
+        { id: 'settings', label: '설정', icon: Settings },
+      ];
+
+      const getCalendarAmountClass = (amount) => {
+        if (amount >= 1000000) return 'text-[7px] sm:text-[9.5px] tracking-[-0.06em]';
+        if (amount >= 100000) return 'text-[7.5px] sm:text-[10px] tracking-[-0.04em]';
+        return 'text-[8.5px] sm:text-[10.5px] tracking-[-0.02em]';
+      };
+
+      // ================= 패스워드 잠금 화면 =================
+      if (isLocked && savedPin) {
+        return (
+          <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#FFF0F5] flex items-center justify-center sm:p-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] font-sans antialiased">
+            <div className="w-full min-h-[100dvh] sm:min-h-0 sm:max-w-xs bg-[#FFF9FB] sm:rounded-3xl p-6 sm:border border-pink-200/80 sm:shadow-lg text-center flex flex-col justify-center space-y-6">
+              <div className="space-y-2">
+                <div className={`w-12 h-12 mx-auto rounded-2xl ${theme.primaryBg} text-white flex items-center justify-center`}>
+                  <Lock className="w-6 h-6" />
+                </div>
+                <h1 className="text-lg font-black text-neutral-900">영식이네 알뜰 가계부</h1>
+                <p className="text-xs font-medium text-neutral-500">4자리 비밀번호를 입력해 주세요</p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-center gap-3.5">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className={`w-3.5 h-3.5 rounded-full transition-all ${
+                        pinAttempt.length > idx ? `${theme.primaryBg} scale-110` : 'bg-pink-200'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <div className="h-4 text-xs font-bold text-rose-600">{pinError}</div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                  <button
+                    key={digit}
+                    type="button"
+                    onClick={() => handlePinDigit(digit)}
+                    className="h-12 rounded-2xl bg-[#FFF0F5] hover:bg-pink-100 active:scale-95 text-lg font-extrabold text-neutral-900 transition-all tabular-nums"
+                  >
+                    {digit}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => { setPinAttempt(''); setPinError(''); }}
+                  className="h-12 rounded-2xl text-xs font-bold text-neutral-500 hover:text-neutral-800 hover:bg-[#FFF0F5] transition-colors"
+                >
+                  지움
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePinDigit('0')}
+                  className="h-12 rounded-2xl bg-[#FFF0F5] hover:bg-pink-100 active:scale-95 text-lg font-extrabold text-neutral-900 transition-all tabular-nums"
+                >
+                  0
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setPinAttempt((prev) => prev.slice(0, -1)); setPinError(''); }}
+                  className="h-12 rounded-2xl flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-[#FFF0F5] transition-colors"
+                  aria-label="한 글자 삭제"
+                >
+                  <DeleteIcon className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#FFF0F5] text-neutral-900 font-sans antialiased flex flex-col transition-colors">
+          {/* 실시간 카드 지출 푸시 자동 반영 상단 배너 */}
+          {livePushBanner && (
+            <div className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.25rem)] max-w-md">
+              <div className="bg-neutral-900 text-white rounded-2xl p-3.5 shadow-xl border border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-rose-500/20 text-rose-400">
+                    <Bell className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-300">
+                      <span className="truncate">{livePushBanner.source}</span>
+                      <span>·</span>
+                      <span className="text-pink-300 shrink-0">카드 지출 자동 반영</span>
+                    </div>
+                    <div className="text-xs sm:text-sm font-extrabold truncate mt-0.5 tabular-nums">
+                      {livePushBanner.memo}{' '}
+                      <span className="text-rose-400">-{livePushBanner.amount.toLocaleString()}원</span>
+                      {livePushBanner.totalCount > 1 && (
+                        <span className="text-[11px] font-semibold text-neutral-400 ml-1">
+                          외 {livePushBanner.totalCount - 1}건
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleUndoPushLog(livePushBanner)}
+                    className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition-colors whitespace-nowrap"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLivePushBanner(null)}
+                    className="p-1 text-neutral-400 hover:text-white"
+                    aria-label="배너 닫기"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 토스트 알림 */}
+          {toast && (
+            <div className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 ${theme.primaryBg} text-white px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium shadow-lg whitespace-nowrap`}>
+              {toast}
+            </div>
+          )}
+
+          {/* 상단 헤더 */}
+          <header className="sticky top-0 z-30 w-full bg-[#FFF5F8]/95 backdrop-blur-md border-b border-pink-200/70 pt-[env(safe-area-inset-top)]">
+            <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setActivePage('add')}
+                className="text-left focus:outline-none min-w-0"
+              >
+                <h1 className="text-[20px] sm:text-2xl font-black tracking-tight text-neutral-900 whitespace-nowrap">
+                  영식이네 알뜰 가계부
+                </h1>
+              </button>
+
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleFullscreen}
+                  className="p-2 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                  title={isFullscreen ? '전체화면 종료' : '전체화면 보기'}
+                >
+                  {isFullscreen ? <Minimize2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> : <Maximize2 className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPushModalOpen(true)}
+                  className={`relative p-2 rounded-xl transition-colors ${
+                    pushAutoSync
+                      ? `${theme.primaryText} ${theme.softBg}`
+                      : 'text-neutral-600 hover:text-neutral-900 hover:bg-pink-100/70'
+                  }`}
+                  title="카드 지출 푸시 알림 자동 반영"
+                >
+                  <Bell className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+                  {pendingPushCount > 0 ? (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {pendingPushCount}
+                    </span>
+                  ) : pushAutoSync ? (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#FFF5F8]" />
+                  ) : null}
+                </button>
+                {savedPin && (
+                  <button
+                    type="button"
+                    onClick={() => { setIsLocked(true); setPinAttempt(''); }}
+                    className="p-2 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                    title="화면 잠그기"
+                  >
+                    <Lock className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleExportCSV(false)}
+                  className="p-2 rounded-xl text-neutral-600 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                  title="이번 달 CSV 내보내기"
+                >
+                  <Download className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResetAll(false)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors whitespace-nowrap ${
+                    confirmReset ? 'bg-rose-600 text-white' : 'text-neutral-500 hover:text-rose-600 hover:bg-rose-100/70'
+                  }`}
+                  title="전체 초기화"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  {confirmReset && <span>확인</span>}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* 메인 콘텐츠 */}
+          <main className="w-full max-w-2xl mx-auto flex-1 flex flex-col px-2.5 sm:px-4 pt-3 sm:pt-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] space-y-3 sm:space-y-4">
+            {/* 월간 요약 바 */}
+            <section className="bg-[#FFF9FB] rounded-2xl p-4 border border-pink-200/70 shadow-sm space-y-3">
+              <div className="flex items-center justify-between pb-2.5 border-b border-pink-100">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handlePrevMonth}
+                    className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                    aria-label="이전 달"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-sm sm:text-base font-black text-neutral-900 tabular-nums px-1 whitespace-nowrap">
+                    {viewYear}년 {viewMonth + 1}월
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleNextMonth}
+                    className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                    aria-label="다음 달"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleGoToday}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap ${theme.softBg} ${theme.primaryText} hover:opacity-80`}
+                >
+                  오늘
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 divide-x divide-pink-100 text-center">
+                <div className="px-1">
+                  <div className="text-[11px] font-semibold text-neutral-500 whitespace-nowrap">
+                    {viewMonth + 1}월 수입
+                  </div>
+                  <div className="text-xs sm:text-base font-extrabold text-emerald-600 mt-0.5 tabular-nums whitespace-nowrap">
+                    +{summary.income.toLocaleString()}
+                  </div>
+                </div>
+                <div className="px-1">
+                  <div className="text-[11px] font-semibold text-neutral-500 whitespace-nowrap">
+                    {viewMonth + 1}월 지출
+                  </div>
+                  <div className="text-xs sm:text-base font-extrabold text-rose-600 mt-0.5 tabular-nums whitespace-nowrap">
+                    -{summary.expense.toLocaleString()}
+                  </div>
+                </div>
+                <div className="px-1">
+                  <div className="text-[11px] font-semibold text-neutral-500 whitespace-nowrap">
+                    {viewMonth + 1}월 잔액
+                  </div>
+                  <div className="text-xs sm:text-base font-extrabold text-neutral-900 mt-0.5 tabular-nums whitespace-nowrap">
+                    {summary.balance >= 0 ? '+' : ''}
+                    {summary.balance.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* ================= 1. 기록 화면 ================= */}
+            {activePage === 'add' && (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setIsPushModalOpen(true)}
+                  className="w-full bg-[#FFF9FB] rounded-2xl px-4 py-3 border border-pink-200/70 shadow-sm flex items-center justify-between gap-2 hover:bg-pink-50/90 transition-colors text-left"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        pushAutoSync ? 'bg-rose-100 text-rose-600' : 'bg-pink-100/70 text-neutral-500'
+                      }`}
+                    >
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-neutral-900 flex items-center gap-1.5">
+                        <span>카드 지출 푸시 자동 반영</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            pushAutoSync ? 'bg-rose-100 text-rose-700' : 'bg-pink-100 text-neutral-600'
+                          }`}
+                        >
+                          {pushAutoSync ? 'ON' : 'OFF'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-500 truncate mt-0.5">
+                        카드 결제 알림 수신 시 가맹점(상호명)이 내용 메모에 자동 입력됩니다
+                      </p>
+                    </div>
+                  </div>
+                  <span className={`text-xs font-bold shrink-0 ${theme.primaryText}`}>열기</span>
+                </button>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-6 border border-pink-200/70 shadow-sm">
+                  {editingTxId && (
+                    <div className="flex items-center justify-between mb-4 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200/80">
+                      <span className="text-xs font-bold text-amber-800">선택한 내역을 수정하고 있습니다</span>
+                      <button
+                        type="button"
+                        onClick={handleCancelEdit}
+                        className="text-xs font-bold text-amber-700 hover:text-amber-900 underline underline-offset-2"
+                      >
+                        취소
+                      </button>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleAddTransaction} className="space-y-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="inline-flex p-1 rounded-xl bg-pink-100/70">
+                        <button
+                          type="button"
+                          onClick={() => handleFormTypeChange('expense')}
+                          className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                            formType === 'expense'
+                              ? 'bg-[#FFF9FB] text-rose-600 shadow-sm'
+                              : 'text-neutral-500 hover:text-neutral-800'
+                          }`}
+                        >
+                          지출
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleFormTypeChange('income')}
+                          className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
+                            formType === 'income'
+                              ? 'bg-[#FFF9FB] text-emerald-600 shadow-sm'
+                              : 'text-neutral-500 hover:text-neutral-800'
+                          }`}
+                        >
+                          수입
+                        </button>
+                      </div>
+
+                      <input
+                        type="date"
+                        value={formDate}
+                        onChange={(e) => setFormDate(e.target.value)}
+                        aria-label="날짜"
+                        className={`px-3 py-1.5 text-xs sm:text-sm font-semibold text-neutral-700 bg-[#FFF0F5] border border-pink-200 rounded-xl focus:outline-none ${theme.focusBorder} tabular-nums`}
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-baseline justify-end gap-1.5">
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          value={formAmount}
+                          onChange={(e) => setFormAmount(e.target.value)}
+                          placeholder="0"
+                          className={`w-full text-right text-3xl sm:text-4xl font-black bg-transparent focus:outline-none tabular-nums ${
+                            formType === 'expense'
+                              ? 'text-rose-600 placeholder:text-pink-200'
+                              : 'text-emerald-600 placeholder:text-pink-200'
+                          }`}
+                          required
+                        />
+                        <span className="text-lg font-bold text-neutral-400 shrink-0">원</span>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1.5 mt-3">
+                        {QUICK_AMOUNTS.map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => handleQuickAddAmount(item.value)}
+                            className="px-2.5 py-1 rounded-lg bg-pink-100/80 hover:bg-pink-200/70 text-neutral-700 text-xs font-bold tabular-nums transition-colors whitespace-nowrap"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                        {formAmount && (
+                          <button
+                            type="button"
+                            onClick={() => setFormAmount('')}
+                            className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700"
+                            aria-label="금액 지우기"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className={`border-b-2 border-pink-200 ${theme.focusWithinBorder} pb-4 transition-colors`}>
+                      <input
+                        type="text"
+                        value={formMemo}
+                        onChange={(e) => setFormMemo(e.target.value)}
+                        placeholder="내용 메모"
+                        className={`w-full px-3.5 py-3 text-sm bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} transition-colors`}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2">
+                      {categories[formType].map((cat) => {
+                        const IconComp = ICON_MAP[cat.iconKey] || MoreHorizontal;
+                        const isSelected = formCategory === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setFormCategory(cat.id)}
+                            className={`flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl border transition-all ${
+                              isSelected
+                                ? `${theme.primaryBg} text-white ${theme.primaryBorder} shadow-sm`
+                                : 'bg-[#FFF0F5] text-neutral-600 border-transparent hover:bg-pink-100/70'
+                            }`}
+                          >
+                            <IconComp className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+                            <span className="text-[11px] font-bold whitespace-nowrap truncate max-w-full px-1">
+                              {cat.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {editingTxId && (
+                        <button
+                          type="button"
+                          onClick={handleCancelEdit}
+                          className="px-5 py-3.5 rounded-xl bg-pink-100 hover:bg-pink-200 text-neutral-700 font-bold text-sm sm:text-base transition-all whitespace-nowrap"
+                        >
+                          취소
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        className={`flex-1 py-3.5 rounded-xl ${theme.primaryBg} ${theme.primaryHover} active:scale-[0.99] text-white font-bold text-sm sm:text-base transition-all`}
+                      >
+                        {editingTxId
+                          ? '수정 완료'
+                          : formType === 'expense'
+                          ? '지출 저장하기'
+                          : '수입 저장하기'}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              </div>
+            )}
+
+            {/* ================= 2. 캘린더 화면 ================= */}
+            {activePage === 'calendar' && (
+              <div className="space-y-4">
+                <section className="bg-[#FFF9FB] rounded-2xl px-1.5 py-3 sm:p-4 border border-pink-200/70 shadow-sm">
+                  <div className="grid grid-cols-7 text-center text-[11px] font-bold text-neutral-500 pb-2 border-b border-pink-100">
+                    <div className="text-rose-500">일</div>
+                    <div>월</div>
+                    <div>화</div>
+                    <div>수</div>
+                    <div>목</div>
+                    <div>금</div>
+                    <div className="text-blue-500">토</div>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-0.5 sm:gap-1 mt-1.5">
+                    {calendarDays.map((day, idx) => {
+                      if (!day) return <div key={`empty-${idx}`} className="min-h-[58px] sm:min-h-[74px]" />;
+
+                      const dateStr = formatDateString(viewYear, viewMonth, day);
+                      const dayData = dailyMap[dateStr];
+                      const isSelected = selectedDate === dateStr;
+                      const isToday = todayStr === dateStr;
+                      const dayOfWeek = idx % 7;
+
+                      return (
+                        <button
+                          key={dateStr}
+                          type="button"
+                          onClick={() => setSelectedDate(dateStr)}
+                          className={`min-h-[58px] sm:min-h-[74px] px-0.5 py-1 sm:p-1.5 rounded-lg sm:rounded-xl border text-left flex flex-col justify-between transition-colors ${
+                            isSelected
+                              ? theme.calendarSelected
+                              : 'bg-[#FFF9FB] border-transparent hover:bg-[#FFF0F5]'
+                          }`}
+                        >
+                          <span
+                            className={`text-[10px] sm:text-xs font-bold w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center rounded-full tabular-nums ${
+                              isToday
+                                ? `${theme.primaryBg} text-white`
+                                : dayOfWeek === 0
+                                ? 'text-rose-500'
+                                : dayOfWeek === 6
+                                ? 'text-blue-500'
+                                : 'text-neutral-700'
+                            }`}
+                          >
+                            {day}
+                          </span>
+
+                          <div className="w-full text-right space-y-0.5 leading-none mt-1">
+                            {dayData?.income > 0 && (
+                              <div className={`font-bold text-emerald-600 tabular-nums whitespace-nowrap ${getCalendarAmountClass(dayData.income)}`}>
+                                +{dayData.income.toLocaleString()}
+                              </div>
+                            )}
+                            {dayData?.expense > 0 && (
+                              <div className={`font-bold text-rose-600 tabular-nums whitespace-nowrap ${getCalendarAmountClass(dayData.expense)}`}>
+                                -{dayData.expense.toLocaleString()}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 border border-pink-200/70 shadow-sm">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-extrabold text-neutral-900 tabular-nums">{selectedDate} 내역</h2>
+                    <button
+                      type="button"
+                      onClick={() => { handleCancelEdit(); setFormDate(selectedDate); setActivePage('add'); }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg ${theme.primaryBg} ${theme.primaryHover} text-white text-xs font-bold transition-colors whitespace-nowrap`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>기록 추가</span>
+                    </button>
+                  </div>
+
+                  {!dailyMap[selectedDate]?.items?.length ? (
+                    <p className="py-6 text-center text-xs text-neutral-400">기록된 내역이 없습니다.</p>
+                  ) : (
+                    <div className="divide-y divide-pink-100">
+                      {dailyMap[selectedDate].items.map((tx) => {
+                        const cat = getCategoryMeta(tx.type, tx.category);
+                        const IconComp = cat.icon;
+                        return (
+                          <div key={tx.id} className="py-2.5 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${cat.bg} ${cat.text}`}>
+                                <IconComp className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-neutral-900 truncate">{tx.memo}</div>
+                                <div className="text-[11px] font-medium text-neutral-400">{cat.name}</div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className={`text-sm font-extrabold tabular-nums whitespace-nowrap mr-1 ${tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                {tx.type === 'income' ? '+' : '-'}{tx.amount.toLocaleString()}원
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleStartEdit(tx)}
+                                className="p-1.5 text-neutral-300 hover:text-neutral-900 transition-colors"
+                                aria-label="수정"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTransaction(tx.id)}
+                                className="p-1.5 text-neutral-300 hover:text-rose-600 transition-colors"
+                                aria-label="삭제"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* ================= 3. 내역 화면 ================= */}
+            {activePage === 'history' && (
+              <div className="space-y-4">
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 border border-pink-200/70 shadow-sm">
+                  <div className="flex items-center justify-between mb-2.5 px-1">
+                    <span className="text-xs font-extrabold text-neutral-800">전체 누적 현황</span>
+                    <span className="text-[11px] font-semibold text-neutral-500 tabular-nums">총 {allTimeSummary.count}건</span>
+                  </div>
+                  <div className="grid grid-cols-3 divide-x divide-pink-100 text-center bg-[#FFF0F5] rounded-xl py-2.5">
+                    <div className="px-1">
+                      <div className="text-[11px] font-semibold text-neutral-500">전체 수입</div>
+                      <div className="text-xs sm:text-base font-extrabold text-emerald-600 mt-0.5 tabular-nums whitespace-nowrap">
+                        +{allTimeSummary.income.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="px-1">
+                      <div className="text-[11px] font-semibold text-neutral-500">전체 지출</div>
+                      <div className="text-xs sm:text-base font-extrabold text-rose-600 mt-0.5 tabular-nums whitespace-nowrap">
+                        -{allTimeSummary.expense.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="px-1">
+                      <div className="text-[11px] font-semibold text-neutral-500">전체 잔액</div>
+                      <div className="text-xs sm:text-base font-extrabold text-neutral-900 mt-0.5 tabular-nums whitespace-nowrap">
+                        {allTimeSummary.balance >= 0 ? '+' : ''}{allTimeSummary.balance.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-4">
+                  <div className="p-1 rounded-xl bg-pink-100/70 grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryMode('monthly')}
+                      className={`py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                        historyMode === 'monthly' ? 'bg-[#FFF9FB] text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'
+                      }`}
+                    >
+                      월별 내역 ({viewYear}.{viewMonth + 1})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryMode('custom')}
+                      className={`py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                        historyMode === 'custom' ? 'bg-[#FFF9FB] text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'
+                      }`}
+                    >
+                      기간지정 내역
+                    </button>
+                  </div>
+
+                  {historyMode === 'custom' && (
+                    <div className="p-3 rounded-xl bg-[#FFF0F5] border border-pink-200/80 space-y-2.5">
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                        <input
+                          type="date"
+                          value={historyStartDate}
+                          onChange={(e) => setHistoryStartDate(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-neutral-800 bg-[#FFF9FB] border border-pink-200 rounded-lg focus:outline-none ${theme.focusBorder} tabular-nums`}
+                        />
+                        <span className="text-xs font-bold text-neutral-400">~</span>
+                        <input
+                          type="date"
+                          value={historyEndDate}
+                          onChange={(e) => setHistoryEndDate(e.target.value)}
+                          className={`w-full px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-neutral-800 bg-[#FFF9FB] border border-pink-200 rounded-lg focus:outline-none ${theme.focusBorder} tabular-nums`}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: '7d', label: '최근 7일' },
+                          { id: '30d', label: '최근 30일' },
+                          { id: '3m', label: '최근 3개월' },
+                          { id: 'year', label: '올해 전체' },
+                        ].map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleApplyHistoryPreset(preset.id)}
+                            className="px-2.5 py-1 rounded-lg bg-[#FFF9FB] border border-pink-200 hover:bg-pink-100/70 text-neutral-700 text-[11px] font-bold transition-colors whitespace-nowrap"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="내용 또는 카테고리 검색"
+                        className={`w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} transition-colors`}
+                      />
+                    </div>
+                    <div className="inline-flex p-1 rounded-xl bg-pink-100/70 shrink-0">
+                      {[
+                        { id: 'all', label: '전체' },
+                        { id: 'expense', label: '지출' },
+                        { id: 'income', label: '수입' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setFilterType(tab.id)}
+                          className={`flex-1 sm:flex-none px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                            filterType === tab.id ? 'bg-[#FFF9FB] text-neutral-900 shadow-sm' : 'text-neutral-500 hover:text-neutral-800'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FFF0F5] text-xs tabular-nums">
+                    <span className="font-bold text-neutral-500">총 {filteredHistorySummary.count}건</span>
+                    <div className="flex items-center gap-3 font-extrabold">
+                      {filterType !== 'expense' && (
+                        <span className="text-emerald-600">수입 +{filteredHistorySummary.income.toLocaleString()}원</span>
+                      )}
+                      {filterType !== 'income' && (
+                        <span className="text-rose-600">지출 -{filteredHistorySummary.expense.toLocaleString()}원</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {filteredHistory.length === 0 ? (
+                    <p className="py-10 text-center text-xs text-neutral-400">조회된 내역이 없습니다.</p>
+                  ) : (
+                    <div className="divide-y divide-pink-100">
+                      {filteredHistory.map((tx) => {
+                        const cat = getCategoryMeta(tx.type, tx.category);
+                        const IconComp = cat.icon;
+                        return (
+                          <div key={tx.id} className="py-3 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${cat.bg} ${cat.text}`}>
+                                <IconComp className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold text-neutral-900 truncate">{tx.memo}</div>
+                                <div className="text-[11px] font-medium text-neutral-400 tabular-nums">{tx.date} · {cat.name}</div>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className={`text-sm font-extrabold tabular-nums whitespace-nowrap mr-1 ${tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                {tx.type === 'income' ? '+' : '-'}{tx.amount.toLocaleString()}원
+                              </span>
+                              <button type="button" onClick={() => handleStartEdit(tx)} className="p-1.5 text-neutral-300 hover:text-neutral-900 transition-colors" aria-label="수정">
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button type="button" onClick={() => handleDeleteTransaction(tx.id)} className="p-1.5 text-neutral-300 hover:text-rose-600 transition-colors" aria-label="삭제">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </div>
+            )}
+
+            {/* ================= 4. 통계 화면 ================= */}
+            {activePage === 'analytics' && (
+              <div className="space-y-4">
+                <div className="bg-[#FFF9FB] rounded-2xl p-1.5 border border-pink-200/70 shadow-sm grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setStatsMode('monthly')}
+                    className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                      statsMode === 'monthly' ? `${theme.primaryBg} text-white` : 'text-neutral-500 hover:text-neutral-900 hover:bg-[#FFF0F5]'
+                    }`}
+                  >
+                    월별 가계통계
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatsMode('custom')}
+                    className={`py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors whitespace-nowrap ${
+                      statsMode === 'custom' ? `${theme.primaryBg} text-white` : 'text-neutral-500 hover:text-neutral-900 hover:bg-[#FFF0F5]'
+                    }`}
+                  >
+                    기간지정 통계
+                  </button>
+                </div>
+
+                {statsMode === 'monthly' && (
+                  <div className="space-y-4">
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm">
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-sm font-extrabold text-neutral-900">최근 6개월 추이</h2>
+                        <div className="flex items-center gap-3 text-[11px] font-bold">
+                          <span className="inline-flex items-center gap-1 text-emerald-600">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />수입
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-rose-600">
+                            <span className="w-2 h-2 rounded-full bg-rose-500" />지출
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-6 gap-2 items-end h-32 pt-2 pb-1 border-b border-pink-100">
+                        {monthlyTrendStats.months.map((mItem) => {
+                          const incH = Math.max(mItem.income > 0 ? 6 : 0, Math.round((mItem.income / monthlyTrendStats.maxVal) * 100));
+                          const expH = Math.max(mItem.expense > 0 ? 6 : 0, Math.round((mItem.expense / monthlyTrendStats.maxVal) * 100));
+                          const isCurrentView = mItem.year === viewYear && mItem.month === viewMonth;
+                          return (
+                            <button
+                              key={mItem.prefix}
+                              type="button"
+                              onClick={() => {
+                                setCurrentDate(new Date(mItem.year, mItem.month, 1));
+                                setSelectedDate(formatDateString(mItem.year, mItem.month, 1));
+                              }}
+                              className="h-full flex flex-col items-center justify-end gap-1.5 group focus:outline-none"
+                            >
+                              <div className="w-full flex-1 flex items-end justify-center gap-1">
+                                <div className="w-2.5 sm:w-3.5 rounded-t-md bg-emerald-500/85 group-hover:bg-emerald-600 transition-all" style={{ height: `${incH}%` }} />
+                                <div className="w-2.5 sm:w-3.5 rounded-t-md bg-rose-500/85 group-hover:bg-rose-600 transition-all" style={{ height: `${expH}%` }} />
+                              </div>
+                              <span className={`text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded-md ${isCurrentView ? `${theme.primaryBg} text-white` : 'text-neutral-500 group-hover:text-neutral-900'}`}>
+                                {mItem.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="mt-3 divide-y divide-pink-100">
+                        {[...monthlyTrendStats.months].reverse().map((mItem) => {
+                          const isCurrentView = mItem.year === viewYear && mItem.month === viewMonth;
+                          return (
+                            <button
+                              key={mItem.prefix}
+                              type="button"
+                              onClick={() => {
+                                setCurrentDate(new Date(mItem.year, mItem.month, 1));
+                                setSelectedDate(formatDateString(mItem.year, mItem.month, 1));
+                              }}
+                              className={`w-full py-2.5 px-2 rounded-lg flex items-center justify-between text-xs transition-colors ${isCurrentView ? 'bg-[#FFF0F5]' : 'hover:bg-[#FFF0F5]/70'}`}
+                            >
+                              <div className="flex items-center gap-1.5 font-extrabold text-neutral-800 tabular-nums whitespace-nowrap">
+                                <span>{mItem.fullLabel}</span>
+                                {isCurrentView && <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${theme.primaryBg} text-white`}>현재</span>}
+                              </div>
+                              <div className="flex items-center gap-2.5 sm:gap-4 tabular-nums whitespace-nowrap">
+                                <span className="text-emerald-600 font-bold">+{mItem.income.toLocaleString()}</span>
+                                <span className="text-rose-600 font-bold">-{mItem.expense.toLocaleString()}</span>
+                                <span className="font-extrabold text-neutral-900 min-w-[68px] text-right">
+                                  {mItem.balance >= 0 ? '+' : ''}{mItem.balance.toLocaleString()}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm">
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="text-sm font-extrabold text-neutral-900">{viewYear}년 {viewMonth + 1}월 목표 예산</span>
+                        {isEditingBudget ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              value={budgetInput}
+                              onChange={(e) => setBudgetInput(e.target.value)}
+                              className={`w-28 px-2 py-1 text-xs font-bold bg-[#FFF0F5] border border-pink-300 rounded-lg focus:outline-none ${theme.focusBorder} tabular-nums`}
+                            />
+                            <button type="button" onClick={handleSaveBudget} className={`p-1.5 rounded-lg ${theme.primaryBg} text-white`}>
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setBudgetInput(String(monthlyBudget)); setIsEditingBudget(true); }}
+                            className="inline-flex items-center gap-1 text-sm font-extrabold text-neutral-800 hover:text-neutral-600 tabular-nums"
+                          >
+                            <span>{monthlyBudget.toLocaleString()}원</span>
+                            <Edit3 className="w-3.5 h-3.5 text-neutral-400" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="w-full h-2.5 bg-pink-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            summary.rawPercent >= 100 ? 'bg-rose-500' : summary.rawPercent >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${summary.budgetPercent}%` }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-neutral-500 mt-2 tabular-nums">
+                        <span>{summary.rawPercent}% 사용</span>
+                        <span>잔여 {(monthlyBudget - summary.expense).toLocaleString()}원</span>
+                      </div>
+                    </section>
+
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm">
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-sm font-extrabold text-neutral-900">{viewMonth + 1}월 카테고리별 지출</h2>
+                        <span className="text-xs font-bold text-neutral-400 tabular-nums">총 {categoryStats.totalExp.toLocaleString()}원</span>
+                      </div>
+
+                      {categoryStats.list.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-neutral-400">이번 달 지출 내역이 없습니다.</p>
+                      ) : (
+                        <div className="space-y-3.5">
+                          {categoryStats.list.map((item) => {
+                            const IconComp = item.icon;
+                            return (
+                              <div key={item.id} className="space-y-1.5">
+                                <div className="flex items-center justify-between text-xs sm:text-sm">
+                                  <div className="flex items-center gap-2 font-bold text-neutral-700">
+                                    <IconComp className="w-4 h-4 text-neutral-500 shrink-0" />
+                                    <span>{item.name}</span>
+                                    <span className="text-neutral-400 font-medium text-xs">{item.percent}%</span>
+                                  </div>
+                                  <span className="font-extrabold text-neutral-900 tabular-nums">{item.amount.toLocaleString()}원</span>
+                                </div>
+                                <div className="w-full h-2 bg-pink-100 rounded-full overflow-hidden">
+                                  <div className={`h-full rounded-full ${item.bar}`} style={{ width: `${item.percent}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                )}
+
+                {statsMode === 'custom' && (
+                  <div className="space-y-4">
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-extrabold text-neutral-900">조회 기간 설정</h2>
+                        <button
+                          type="button"
+                          onClick={handleExportCustomCSV}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-100/80 hover:bg-pink-200/70 text-neutral-700 text-[11px] font-bold transition-colors whitespace-nowrap"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>기간 CSV</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                        <input
+                          type="date"
+                          value={customStartDate}
+                          onChange={(e) => setCustomStartDate(e.target.value)}
+                          className={`w-full px-2.5 py-2 text-xs sm:text-sm font-semibold text-neutral-800 bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} tabular-nums`}
+                        />
+                        <span className="text-xs font-bold text-neutral-400">~</span>
+                        <input
+                          type="date"
+                          value={customEndDate}
+                          onChange={(e) => setCustomEndDate(e.target.value)}
+                          className={`w-full px-2.5 py-2 text-xs sm:text-sm font-semibold text-neutral-800 bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} tabular-nums`}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { id: '7d', label: '최근 7일' },
+                          { id: '30d', label: '최근 30일' },
+                          { id: '3m', label: '최근 3개월' },
+                          { id: 'year', label: '올해 전체' },
+                        ].map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => handleApplyDatePreset(preset.id)}
+                            className="px-2.5 py-1 rounded-lg bg-pink-100/80 hover:bg-pink-200/70 text-neutral-700 text-xs font-bold transition-colors whitespace-nowrap"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-bold text-neutral-500 tabular-nums">{customRangeStats.start} ~ {customRangeStats.end}</span>
+                        <span className="text-xs font-bold text-neutral-400 tabular-nums">총 {customRangeStats.count}건</span>
+                      </div>
+                      <div className="grid grid-cols-3 divide-x divide-pink-100 text-center">
+                        <div className="px-1">
+                          <div className="text-[11px] font-semibold text-neutral-500">기간 수입</div>
+                          <div className="text-xs sm:text-base font-extrabold text-emerald-600 mt-0.5 tabular-nums whitespace-nowrap">+{customRangeStats.income.toLocaleString()}</div>
+                        </div>
+                        <div className="px-1">
+                          <div className="text-[11px] font-semibold text-neutral-500">기간 지출</div>
+                          <div className="text-xs sm:text-base font-extrabold text-rose-600 mt-0.5 tabular-nums whitespace-nowrap">-{customRangeStats.expense.toLocaleString()}</div>
+                        </div>
+                        <div className="px-1">
+                          <div className="text-[11px] font-semibold text-neutral-500">기간 잔액</div>
+                          <div className="text-xs sm:text-base font-extrabold text-neutral-900 mt-0.5 tabular-nums whitespace-nowrap">
+                            {customRangeStats.balance >= 0 ? '+' : ''}{customRangeStats.balance.toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm">
+                      <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-sm font-extrabold text-neutral-900">기간 카테고리 분석</h2>
+                        <div className="inline-flex p-0.5 rounded-lg bg-pink-100/70">
+                          <button
+                            type="button"
+                            onClick={() => setCustomCatType('expense')}
+                            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${customCatType === 'expense' ? 'bg-[#FFF9FB] text-rose-600 shadow-sm' : 'text-neutral-500'}`}
+                          >
+                            지출
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCustomCatType('income')}
+                            className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${customCatType === 'income' ? 'bg-[#FFF9FB] text-emerald-600 shadow-sm' : 'text-neutral-500'}`}
+                          >
+                            수입
+                          </button>
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const targetList = customCatType === 'expense' ? customRangeStats.expenseCategories : customRangeStats.incomeCategories;
+                        if (targetList.length === 0) {
+                          return (
+                            <p className="py-8 text-center text-xs text-neutral-400">
+                              선택한 기간에 {customCatType === 'expense' ? '지출' : '수입'} 내역이 없습니다.
+                            </p>
+                          );
+                        }
+                        return (
+                          <div className="space-y-3.5">
+                            {targetList.map((item) => {
+                              const IconComp = item.icon;
+                              return (
+                                <div key={item.id} className="space-y-1.5">
+                                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                                    <div className="flex items-center gap-2 font-bold text-neutral-700">
+                                      <IconComp className="w-4 h-4 text-neutral-500 shrink-0" />
+                                      <span>{item.name}</span>
+                                      <span className="text-neutral-400 font-medium text-xs">{item.percent}%</span>
+                                    </div>
+                                    <span className="font-extrabold text-neutral-900 tabular-nums">{item.amount.toLocaleString()}원</span>
+                                  </div>
+                                  <div className="w-full h-2 bg-pink-100 rounded-full overflow-hidden">
+                                    <div className={`h-full rounded-full ${item.bar}`} style={{ width: `${item.percent}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </section>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================= 5. 환경설정 화면 ================= */}
+            {activePage === 'settings' && (
+              <div className="space-y-4">
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bell className={`w-4 h-4 ${theme.primaryText}`} />
+                      <div>
+                        <h2 className="text-sm font-extrabold text-neutral-900">카드 지출 푸시 알림 자동 반영</h2>
+                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                          카드 결제·승인 알림만 감지해 가맹점(상호명)과 금액을 지출에 자동 입력합니다.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={pushAutoSync}
+                      onClick={() => {
+                        const next = !pushAutoSync;
+                        setPushAutoSync(next);
+                        showToast(next ? '카드 지출 푸시 자동 반영을 켰습니다.' : '카드 지출 푸시 자동 반영을 껐습니다.');
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${pushAutoSync ? theme.primaryBg : 'bg-pink-200'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${pushAutoSync ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-pink-100">
+                    <span className="text-xs font-semibold text-neutral-500">
+                      최근 수신 기록 {pushLogs.length}건{pendingPushCount > 0 ? ` (대기 ${pendingPushCount}건)` : ''}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {isAndroidBridge && (
+                        <button
+                          type="button"
+                          onClick={handleOpenAndroidNotificationSettings}
+                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-200/70 transition-colors"
+                        >
+                          알림 권한 설정
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsPushModalOpen(true)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold ${theme.softBg} ${theme.primaryText} hover:opacity-80 transition-opacity`}
+                      >
+                        알림 수신함 · 테스트 열기
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Tag className={`w-4 h-4 ${theme.primaryText}`} />
+                      <h2 className="text-sm font-extrabold text-neutral-900">카테고리 관리</h2>
+                    </div>
+                    <div className="inline-flex p-0.5 rounded-lg bg-pink-100/70">
+                      <button
+                        type="button"
+                        onClick={() => setCatManageType('expense')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${catManageType === 'expense' ? 'bg-[#FFF9FB] text-rose-600 shadow-sm' : 'text-neutral-500'}`}
+                      >
+                        지출
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatManageType('income')}
+                        className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${catManageType === 'income' ? 'bg-[#FFF9FB] text-emerald-600 shadow-sm' : 'text-neutral-500'}`}
+                      >
+                        수입
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {categories[catManageType].map((cat) => {
+                      const IconComp = ICON_MAP[cat.iconKey] || MoreHorizontal;
+                      return (
+                        <div key={cat.id} className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-xl bg-[#FFF0F5] border border-pink-200/80 text-xs font-bold text-neutral-800">
+                          <span className={`w-5 h-5 rounded-md flex items-center justify-center ${cat.bg} ${cat.text}`}>
+                            <IconComp className="w-3.5 h-3.5" />
+                          </span>
+                          <span>{cat.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(catManageType, cat.id)}
+                            className="p-0.5 rounded-md text-neutral-400 hover:text-rose-600 hover:bg-rose-100/70 transition-colors"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <form onSubmit={handleAddCategory} className="p-3.5 rounded-xl bg-[#FFF0F5] border border-pink-200/80 space-y-3">
+                    <div className="text-xs font-bold text-neutral-600">새 카테고리 추가</div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={10}
+                        value={newCatName}
+                        onChange={(e) => setNewCatName(e.target.value)}
+                        placeholder="예: 반려동물, 경조사, 구독료"
+                        className={`flex-1 px-3 py-2 text-xs sm:text-sm bg-[#FFF9FB] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder}`}
+                      />
+                      <button
+                        type="submit"
+                        className={`px-3.5 py-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs font-bold transition-colors whitespace-nowrap`}
+                      >
+                        추가
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold text-neutral-500">아이콘 선택</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ICON_OPTIONS.map((opt) => {
+                          const IconComp = ICON_MAP[opt.key];
+                          const active = newCatIconKey === opt.key;
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setNewCatIconKey(opt.key)}
+                              className={`p-2 rounded-lg border transition-colors ${
+                                active ? `${theme.primaryBg} text-white ${theme.primaryBorder}` : 'bg-[#FFF9FB] text-neutral-600 border-pink-200 hover:bg-pink-100/70'
+                              }`}
+                              title={opt.label}
+                            >
+                              <IconComp className="w-3.5 h-3.5" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold text-neutral-500">색상 선택</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {CATEGORY_COLORS.map((col) => (
+                          <button
+                            key={col.id}
+                            type="button"
+                            onClick={() => setNewCatColorId(col.id)}
+                            className={`w-6 h-6 rounded-full ${col.dot} flex items-center justify-center transition-transform ${
+                              newCatColorId === col.id ? 'ring-2 ring-offset-2 ring-neutral-900 scale-110' : 'opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            {newCatColorId === col.id && <Check className="w-3.5 h-3.5 text-white" />}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </form>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Palette className={`w-4 h-4 ${theme.primaryText}`} />
+                    <h2 className="text-sm font-extrabold text-neutral-900">테마 포인트 컬러 변경</h2>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {THEME_PRESETS.map((preset) => {
+                      const isActive = themeId === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => { setThemeId(preset.id); showToast(`'${preset.name}' 테마를 적용했습니다.`); }}
+                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all ${
+                            isActive ? `${preset.primaryBorder} ${preset.softBg}` : 'border-pink-200/80 bg-[#FFF0F5] hover:bg-pink-100/70'
+                          }`}
+                        >
+                          <span className={`w-5 h-5 rounded-full shrink-0 ${preset.swatch} flex items-center justify-center`}>
+                            {isActive && <Check className="w-3 h-3 text-white" />}
+                          </span>
+                          <span className="text-xs font-bold text-neutral-800 whitespace-nowrap">{preset.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {savedPin ? <Lock className={`w-4 h-4 ${theme.primaryText}`} /> : <Unlock className="w-4 h-4 text-neutral-400" />}
+                      <h2 className="text-sm font-extrabold text-neutral-900">패스워드 잠금</h2>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${savedPin ? 'bg-emerald-50 text-emerald-700' : 'bg-pink-100/70 text-neutral-500'}`}>
+                      {savedPin ? '사용 중' : '해제됨'}
+                    </span>
+                  </div>
+
+                  {savedPin && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => { setIsLocked(true); setPinAttempt(''); }}
+                        className={`px-3 py-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs font-bold transition-colors whitespace-nowrap`}
+                      >
+                        지금 화면 잠그기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDisablePin}
+                        className="px-3 py-2 rounded-xl bg-pink-100/80 hover:bg-rose-100 hover:text-rose-600 text-neutral-700 text-xs font-bold transition-colors whitespace-nowrap"
+                      >
+                        잠금 해제
+                      </button>
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSavePin} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={newPinInput}
+                      onChange={(e) => setNewPinInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                      placeholder={savedPin ? '새 4자리 숫자' : '4자리 숫자 입력'}
+                      className={`px-3 py-2 text-xs sm:text-sm bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} tabular-nums`}
+                    />
+                    <input
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={confirmPinInput}
+                      onChange={(e) => setConfirmPinInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
+                      placeholder="비밀번호 확인"
+                      className={`px-3 py-2 text-xs sm:text-sm bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} tabular-nums`}
+                    />
+                    <button
+                      type="submit"
+                      className={`px-4 py-2 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs font-bold transition-colors whitespace-nowrap`}
+                    >
+                      {savedPin ? '변경' : '잠금 설정'}
+                    </button>
+                  </form>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Database className={`w-4 h-4 ${theme.primaryText}`} />
+                    <h2 className="text-sm font-extrabold text-neutral-900">데이터 백업 · 복원 · 내보내기</h2>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleBackupJSON}
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFF0F5] hover:bg-pink-100/80 border border-pink-200 text-xs font-bold text-neutral-800 transition-colors whitespace-nowrap"
+                    >
+                      <Download className="w-4 h-4 text-neutral-600" />
+                      <span>데이터 백업 (JSON)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => restoreFileInputRef.current?.click()}
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFF0F5] hover:bg-pink-100/80 border border-pink-200 text-xs font-bold text-neutral-800 transition-colors whitespace-nowrap"
+                    >
+                      <Upload className="w-4 h-4 text-neutral-600" />
+                      <span>데이터 복원 (JSON)</span>
+                    </button>
+                    <input ref={restoreFileInputRef} type="file" accept=".json,application/json" onChange={handleRestoreJSON} className="hidden" />
+
+                    <button
+                      type="button"
+                      onClick={() => handleExportCSV(false)}
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFF0F5] hover:bg-pink-100/80 border border-pink-200 text-xs font-bold text-neutral-800 transition-colors whitespace-nowrap"
+                    >
+                      <Download className="w-4 h-4 text-emerald-600" />
+                      <span>{viewMonth + 1}월 CSV 내보내기</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleExportCSV(true)}
+                      className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFF0F5] hover:bg-pink-100/80 border border-pink-200 text-xs font-bold text-neutral-800 transition-colors whitespace-nowrap"
+                    >
+                      <Download className="w-4 h-4 text-indigo-600" />
+                      <span>전체 CSV 내보내기</span>
+                    </button>
+                  </div>
+                </section>
+
+                <section className="bg-[#FFF9FB] rounded-2xl p-4 sm:p-5 border border-rose-200 shadow-sm flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-rose-700">모든 수입·지출 데이터 삭제</h2>
+                    <p className="text-[11px] text-neutral-500 mt-0.5">현재 저장된 {allTimeSummary.count}건의 내역을 모두 비웁니다.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleResetAll(true)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                      confirmSettingsReset ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-100/80 text-rose-700 hover:bg-rose-200/80'
+                    }`}
+                  >
+                    {confirmSettingsReset ? '정말 삭제하기' : '전체 삭제'}
+                  </button>
+                </section>
+              </div>
+            )}
+          </main>
+
+          {/* 카드 지출 푸시 알림 모달 */}
+          {isPushModalOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-neutral-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+              onClick={() => setIsPushModalOpen(false)}
+            >
+              <div
+                className="w-full max-w-lg bg-[#FFF9FB] rounded-t-3xl sm:rounded-3xl max-h-[92dvh] sm:max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl border border-pink-200/70 pb-[env(safe-area-inset-bottom)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-pink-100 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell className={`w-5 h-5 ${theme.primaryText}`} />
+                    <h2 className="text-base font-black text-neutral-900">카드 지출 푸시 자동 반영</h2>
+                    {isAndroidBridge && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                        Android 연동됨
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPushModalOpen(false)}
+                    className="p-1.5 rounded-xl text-neutral-400 hover:text-neutral-900 hover:bg-pink-100/70 transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 overflow-y-auto space-y-5">
+                  <div className="p-3.5 rounded-2xl bg-[#FFF0F5] border border-pink-200/80 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs sm:text-sm font-extrabold text-neutral-900">카드 지출 알림 즉시 자동 입력</div>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        {pushAutoSync
+                          ? '카드 결제·승인 알림만 감지해 가맹점(상호명)을 내용 메모에 바로 저장합니다.'
+                          : '카드 지출 알림을 아래 대기함에 보관하고 확인 후 반영합니다.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={pushAutoSync}
+                      onClick={() => setPushAutoSync((prev) => !prev)}
+                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${pushAutoSync ? theme.primaryBg : 'bg-pink-200'}`}
+                    >
+                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${pushAutoSync ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </button>
+                  </div>
+
+                  {isAndroidBridge && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-extrabold text-emerald-900">실제 카드사 푸시 자동 감지</div>
+                        <p className="text-[11px] text-emerald-700 mt-0.5">
+                          스마트폰 알림 접근 권한을 허용하면 카드 결제 시 자동으로 입력됩니다.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenAndroidNotificationSettings}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition-colors"
+                      >
+                        권한 열기
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-extrabold text-neutral-700">카드 지출 푸시 수신 테스트</div>
+                    <button
+                      type="button"
+                      onClick={handleSimulateCardExpensePush}
+                      className="w-full py-2.5 px-3 rounded-xl bg-rose-100/80 hover:bg-rose-200/70 text-rose-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Bell className="w-3.5 h-3.5" />
+                      <span>카드 결제 푸시 수신 테스트 (가맹점 자동 입력)</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-extrabold text-neutral-700 flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-neutral-500" />
+                        <span>카드 결제 알림 붙여넣기 (여러 줄 가능)</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handlePasteFromClipboard}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-neutral-900"
+                      >
+                        <Clipboard className="w-3 h-3" />
+                        <span>붙여넣기</span>
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={pushPasteInput}
+                      onChange={(e) => setPushPasteInput(e.target.value)}
+                      placeholder={'예) [신한카드] 스타벅스 익산점 5,800원 일시불 승인\n[KB국민카드] 이마트 익산점 42,800원 결제 승인'}
+                      className={`w-full p-3 text-xs sm:text-sm bg-[#FFF0F5] border border-pink-200 rounded-xl focus:bg-white focus:outline-none ${theme.focusBorder} resize-none`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const count = processIncomingPushText(pushPasteInput, false);
+                        if (count > 0) setPushPasteInput('');
+                      }}
+                      className={`w-full py-2.5 rounded-xl ${theme.primaryBg} ${theme.primaryHover} text-white text-xs sm:text-sm font-bold transition-colors`}
+                    >
+                      {pushAutoSync ? '카드 지출 분석 후 즉시 자동 반영' : '카드 지출 분석 후 대기함에 추가'}
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-neutral-700">최근 카드 지출 수신 내역 ({pushLogs.length})</span>
+                      {pushLogs.length > 0 && (
+                        <button type="button" onClick={() => setPushLogs([])} className="text-[11px] font-bold text-neutral-400 hover:text-neutral-700">
+                          기록 비우기
+                        </button>
+                      )}
+                    </div>
+
+                    {pushLogs.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-neutral-400 bg-[#FFF0F5] rounded-2xl">
+                        수신된 카드 지출 푸시 알림이 아직 없습니다. 위 테스트 버튼이나 붙여넣기로 바로 확인해 보세요.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {pushLogs.map((log) => {
+                          const cat = getCategoryMeta('expense', log.category);
+                          return (
+                            <div key={log.id} className="p-3 rounded-2xl border border-pink-200/80 bg-[#FFF0F5]/60 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${log.status === 'applied' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>
+                                    {log.status === 'applied' ? '지출반영' : '대기중'}
+                                  </span>
+                                  <span className="text-xs font-extrabold text-neutral-900 truncate">{log.memo}</span>
+                                  <span className="text-[11px] font-semibold text-neutral-500 shrink-0">· {cat.name}</span>
+                                </div>
+                                <span className="text-xs font-extrabold tabular-nums shrink-0 text-rose-600">-{log.amount.toLocaleString()}원</span>
+                              </div>
+                              <p className="text-[11px] text-neutral-500 truncate">{log.rawText}</p>
+                              <div className="flex items-center justify-between pt-1">
+                                <span className="text-[10px] font-medium text-neutral-400 tabular-nums">{log.date} · {log.receivedAt}</span>
+                                <div className="flex items-center gap-1.5">
+                                  {log.status === 'pending' ? (
+                                    <button type="button" onClick={() => handleApplyPendingLog(log)} className={`px-2.5 py-1 rounded-lg ${theme.primaryBg} text-white text-[11px] font-bold`}>
+                                      지출 반영
+                                    </button>
+                                  ) : (
+                                    <button type="button" onClick={() => handleUndoPushLog(log)} className="px-2 py-1 rounded-lg bg-[#FFF9FB] hover:bg-rose-100 hover:text-rose-600 text-neutral-600 text-[11px] font-bold transition-colors border border-pink-200/70">
+                                      반영 취소
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 하단 네비게이션 바 */}
+          <nav
+            aria-label="하단 메뉴"
+            className="fixed bottom-0 inset-x-0 z-30 w-full bg-[#FFF5F8]/95 backdrop-blur-md border-t border-pink-200/70 pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="w-full max-w-2xl mx-auto px-1.5 sm:px-2 py-1.5 grid grid-cols-5 gap-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      if (item.id !== 'add' && editingTxId) handleCancelEdit();
+                      setActivePage(item.id);
+                    }}
+                    className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+                      isActive ? `${theme.primaryText} ${theme.softBg}` : 'text-neutral-500 hover:text-neutral-800'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 mb-0.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    // React 18 렌더링
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+  <script>
+    // Website 2 APK Builder WebView 오프라인 또는 스크립트 로딩 실패 시 안내
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        if (typeof window.React === 'undefined' || typeof window.ReactDOM === 'undefined') {
+          var rootEl = document.getElementById('root');
+          if (rootEl) {
+            rootEl.innerHTML =
+              '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;background:#FFF0F5;color:#171717;gap:12px;">' +
+              '<div style="font-size:18px;font-weight:900;">인터넷 연결을 확인해 주세요</div>' +
+              '<div style="font-size:13px;color:#525252;line-height:1.5;">앱 리소스를 불러오지 못했습니다.<br/>네트워크 연결 후 다시 시도해 주세요.</div>' +
+              '<button onclick="location.reload()" style="margin-top:8px;padding:10px 20px;border-radius:12px;border:none;background:#171717;color:#fff;font-weight:700;font-size:13px;">다시 시도</button>' +
+              '</div>';
+          }
+        }
+      }, 3000);
+    });
+  </script>
+</body>
+</html>
