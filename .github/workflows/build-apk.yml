@@ -1,0 +1,110 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. 저장소 코드 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 2. Node.js 20 환경 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Java 17 (JDK) 설정
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Capacitor 의존성 설치 및 안드로이드 프로젝트 생성
+        run: |
+          npm install --no-audit --no-fund
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: 5. 앱 버전, 화면 방향, 권한 및 아이콘 안전 적용
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            // 1) build.gradle 버전 코드/버전명 반영
+            const gradlePath = "android/app/build.gradle";
+            if (fs.existsSync(gradlePath)) {
+              let gradle = fs.readFileSync(gradlePath, "utf8");
+              gradle = gradle.replace(/versionCode\s+\d+/, "versionCode 1");
+              gradle = gradle.replace(/versionName\s+"[^"]*"/, "versionName \"1.0.0\"");
+              fs.writeFileSync(gradlePath, gradle, "utf8");
+            }
+
+            // 2) AndroidManifest.xml 화면 방향 및 권한 안전 주입
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (fs.existsSync(manifestPath)) {
+              let manifest = fs.readFileSync(manifestPath, "utf8");
+              if (!manifest.includes("android:screenOrientation")) {
+                manifest = manifest.replace(
+                  /android:name="\.MainActivity"/,
+                  "android:name=\".MainActivity\" android:screenOrientation=\"portrait\""
+                );
+              }
+              const perms = ["android.permission.INTERNET","android.permission.WRITE_EXTERNAL_STORAGE"];
+              const permTags = perms
+                .filter((p) => !manifest.includes(p))
+                .map((p) => "    <uses-permission android:name=\"" + p + "\" />")
+                .join("\n");
+              if (permTags) {
+                manifest = manifest.replace("<application", permTags + "\n\n    <application");
+              }
+              fs.writeFileSync(manifestPath, manifest, "utf8");
+            }
+
+            // 3) 해상도별 mipmap 폴더에만 아이콘 복사 (mipmap-anydpi-v26 제외하여 AAPT2 리소스 중복 오류 방지)
+            const iconSrc = "www/icon-512.png";
+            const densityDirs = ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi"];
+            if (fs.existsSync(iconSrc)) {
+              for (const dirName of densityDirs) {
+                const targetDir = path.join("android/app/src/main/res", dirName);
+                if (fs.existsSync(targetDir)) {
+                  fs.copyFileSync(iconSrc, path.join(targetDir, "ic_launcher.png"));
+                  fs.copyFileSync(iconSrc, path.join(targetDir, "ic_launcher_round.png"));
+                  fs.copyFileSync(iconSrc, path.join(targetDir, "ic_launcher_foreground.png"));
+                }
+              }
+            }
+          '
+
+      - name: 6. Gradle로 안드로이드 Debug APK 빌드
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: 7. 완성된 .APK 파일을 GitHub Release로 직접 배포
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}-${{ github.run_attempt }}"
+          APK_NAME="webapp337-v1.0.0.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+          gh release create "$TAG" "$APK_NAME" --title "영식이네 알뜰 가계부 v1.0.0 (#${{ github.run_number }})" --notes "Web2APK Studio에서 자동 빌드된 안드로이드 설치 파일(.apk)입니다."
+
+      - name: 8. 완성된 APK 파일 아티팩트 백업 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp337-v1.0.0-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
