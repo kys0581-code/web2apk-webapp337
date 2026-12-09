@@ -1,0 +1,21 @@
+{
+  "appId": "com.web2apk.webapp337",
+  "appName": "영식이네 알뜰 가계부",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "backgroundColor": "#2563EB",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "backgroundColor": "#2563EB",
+      "style": "DARK",
+      "overlaysWebView": false
+    }
+  }
+}
