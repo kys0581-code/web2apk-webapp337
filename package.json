@@ -1,0 +1,17 @@
+{
+  "name": "webapp337",
+  "version": "1.0.0",
+  "description": "영식이네 알뜰 가계부 - Web2APK Studio Android Package",
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/splash-screen": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  }
+}
